@@ -68,15 +68,15 @@
   .subBtns { display: flex; gap: 8px; padding: 0 12px; }
   .subBtns .btn { height: 44px; font-size: 13px; }
   #dungeonMap { position: relative; margin: 8px 12px 0; height: 560px; border: 1px solid #2c4638; border-radius: 12px;
-    background: linear-gradient(180deg, #0d141b 0%, #0d141b 33%, #101a14 33%, #101a14 66%, #141410 66%, #141410 100%); overflow: hidden; }
+    background: radial-gradient(ellipse at 50% 0%, #14202b 0%, #0b1016 70%); overflow: hidden; }
   #dungeonMap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .floorLbl { position: absolute; left: 8px; font-size: 11px; font-weight: 800; color: rgba(232,238,242,.5); letter-spacing: .08em; }
-  .mapNode { position: absolute; width: 128px; transform: translate(-50%, -50%); background: rgba(13,20,27,.92);
+  .mapNode { position: absolute; width: 118px; transform: translate(-50%, -50%); background: rgba(13,20,27,.92);
     border: 1px solid #2c4638; border-radius: 10px; padding: 6px; cursor: pointer; z-index: 2; }
   .mapNode.active { border-color: #ffd98a; box-shadow: 0 0 0 1px #ffd98a; }
   .mapNode.heroHere { box-shadow: 0 0 0 2px #57c785; }
   .mapNode.active.heroHere { box-shadow: 0 0 0 1px #ffd98a, 0 0 0 3px #57c785; }
-  .mapNode .tile { width: 100%; height: 50px; border-radius: 6px; background-image: url("assets/terrain-tiles.png"); background-size: 400% 300%; background-repeat: no-repeat; }
+  .mapNode .tile { width: 100%; height: 42px; border-radius: 6px; background-image: url("assets/terrain-tiles.png"); background-size: 400% 300%; background-repeat: no-repeat; }
   .mapNode .nm { font-size: 12px; font-weight: 700; margin-top: 4px; line-height: 1.35; }
   .mapNode .mt { font-size: 10px; color: #b9c8c0; line-height: 1.5; }
   .mapNode .bar { height: 5px; }
@@ -145,7 +145,7 @@
       <button class="btn" id="againBtn">もう一度潜らせる</button>
     </div>
   </div>
-  <div class="ver">v0.2.3</div>
+  <div class="ver">v0.2.4</div>
 </div>
 
 <script src="nono-sfx.js"></script>
@@ -240,23 +240,32 @@ function render() {
     '<div class="alert' + (a.depleted ? " bad" : "") + '"><b>' + a.label + "</b> 最高 danger " + a.maxDanger.toFixed(2) +
     (a.depleted ? "<br>⚠ feed 枯渇ノードあり" : "<br>feed 正常") + "</div>").join("");
 
-  const MAP_POS = { node_B1_01: [50, 13], node_B2_01: [28, 50], node_B2_02: [72, 50], node_B3_01: [50, 87] };
+  const MAP_POS = { node_B1_01: [182, 77], node_B2_01: [89, 240], node_B2_02: [271, 240], node_B3_01: [182, 397] };
   const GEM_COLORS = ["#5a6a72", "#57c785", "#3fd68f", "#8affc1"];
   const stageIdx = (feed) => ["stage_0", "stage_1", "stage_2", "stage_3"].indexOf(E.crystalStageFor(feed));
+  // 天空の眼：上層から下層までを見渡す層状プレート（各層＝平行四辺形の床板＋厚み）
+  const PLATE_TOP = [45, 205, 365];
+  const PLATE_FILL = ["#1b2836", "#1a2b20", "#2b2415"];
+  const platesSvg = PLATE_TOP.map((Y, i) =>
+    '<polygon points="70,' + Y + ' 330,' + Y + ' 370,' + (Y + 70) + ' 30,' + (Y + 70) + '" fill="' + PLATE_FILL[i] + '" stroke="#3f6d5a" stroke-width="1.4"/>' +
+    '<polygon points="30,' + (Y + 70) + ' 370,' + (Y + 70) + ' 370,' + (Y + 84) + ' 30,' + (Y + 84) + '" fill="#0a0f13" stroke="#2c4638" stroke-width="1"/>' +
+    '<line x1="103" y1="' + (Y + 23) + '" x2="363" y2="' + (Y + 23) + '" stroke="rgba(255,255,255,.05)" stroke-width="1"/>' +
+    '<line x1="86" y1="' + (Y + 46) + '" x2="346" y2="' + (Y + 46) + '" stroke="rgba(255,255,255,.05)" stroke-width="1"/>'
+  ).join("");
   const edgesSvg = doc.edges.map((e) => {
     const a = MAP_POS[e.from], b = MAP_POS[e.to];
     if (!a || !b) return "";
-    return '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="#3f6d5a" stroke-width="1.6"' +
-      (e.relation === "vertical" ? "" : ' stroke-dasharray="4 3"') + ' vector-effect="non-scaling-stroke"/>';
+    return '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + (e.relation === "vertical" ? "#57c785" : "#7fb2c9") + '" stroke-width="' + (e.relation === "vertical" ? 2.4 : 1.6) + '"' +
+      (e.relation === "vertical" ? "" : ' stroke-dasharray="5 4"') + "/>";
   }).join("");
-  $("dungeonMap").innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none">' + edgesSvg + "</svg>" +
-    '<div class="floorLbl" style="top:6px">B1F</div><div class="floorLbl" style="top:35%">B2F</div><div class="floorLbl" style="top:68%">B3F</div>' +
+  $("dungeonMap").innerHTML = '<svg viewBox="0 0 400 560" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">' + platesSvg + edgesSvg + "</svg>" +
+    '<div class="floorLbl" style="top:6px">B1F</div><div class="floorLbl" style="top:178px">B2F</div><div class="floorLbl" style="top:338px">B3F</div>' +
     E.playableNodes(doc).map((n) => {
       const pos = MAP_POS[n.id];
       if (!pos) return "";
       const isActive = n.id === doc.core.activeNodeId, isHero = n.id === s.heroNodeId;
       const st = stageIdx(n.metrics.feed);
-      return '<div class="mapNode' + (isActive ? " active" : "") + (isHero ? " heroHere" : "") + '" data-node="' + n.id + '" style="left:' + pos[0] + "%;top:" + pos[1] + '%">' +
+      return '<div class="mapNode' + (isActive ? " active" : "") + (isHero ? " heroHere" : "") + '" data-node="' + n.id + '" style="left:' + (pos[0] / 4) + "%;top:" + (pos[1] / 5.6) + '%">' +
         '<div class="tile" style="background-position:' + tilePos(n.layer * 2 + (n.layer === 2 && n.id.endsWith("02") ? 1 : 0)) + '"></div>' +
         '<div class="nm">' + n.label.replace(/^B\dF /, "") + (isHero ? '<span class="heroBadge">勇者隊</span>' : "") + "</div>" +
         '<div class="mt">' + n.state.monster + "（段階 " + n.metrics.evoStage + "）<br>罠 " + (n.state.trap ? (TRAP_JA[n.state.trap] || n.state.trap) : "なし") + "</div>" +
