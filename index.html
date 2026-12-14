@@ -46,15 +46,10 @@
   .alert { flex: 1; font-size: 11px; line-height: 1.5; background: #131e26; border: 1px solid #2c4638; border-radius: 8px; padding: 6px 8px; }
   .alert.bad { border-color: #8a3b32; } .alert b { color: #9fe8c0; }
   .secHead { padding: 12px 14px 0; font-size: 13px; font-weight: 800; color: #9fe8c0; }
-  .layerRow { padding: 6px 12px 0; }
   .layerLbl { font-size: 12px; color: #b9c8c0; margin-bottom: 4px; }
-  .nodes { display: flex; flex-direction: column; gap: 8px; }
-  .node { background: #131e26; border: 1px solid #2c4638; border-radius: 10px; padding: 8px; cursor: pointer; display: flex; gap: 10px; }
   .node.active { border-color: #ffd98a; background: #1d2a20; }
   .node.heroHere { box-shadow: 0 0 0 1px #57c785 inset; }
   .tile { flex: none; width: 56px; height: 56px; border-radius: 6px; background-image: url("assets/terrain-tiles.png"); background-size: 400% 300%; background-repeat: no-repeat; }
-  .node .nm { font-size: 14px; font-weight: 700; }
-  .node .mt { font-size: 11px; color: #b9c8c0; line-height: 1.6; }
   .bar { height: 6px; background: #1c2a33; border-radius: 3px; overflow: hidden; margin-top: 2px; }
   .bar i { display: block; height: 100%; background: #57c785; }
   .bar.danger i { background: #d07f3f; }
@@ -62,8 +57,6 @@
   /* 勇者隊シート(1170x658)は上段が肖像カード9枚(y145-331)・下段がちびキャラ。肖像段だけを切り出す */
   .face { aspect-ratio: 118 / 186; border-radius: 4px; background-image: url("assets/party.png"); background-size: 1009% auto; background-repeat: no-repeat; }
   #partyNames { font-size: 11px; color: #b9c8c0; line-height: 1.6; padding: 4px 14px 0; }
-  .sheetRow { display: flex; gap: 8px; padding: 6px 12px 0; }
-  .sheetThumb { flex: 1; aspect-ratio: 4 / 3; border-radius: 8px; background-size: contain; background-position: center; background-repeat: no-repeat; border: 1px solid #2c4638; }
   #actions { padding: 8px 12px; display: flex; flex-direction: column; gap: 10px; }
   #actions .cap { font-size: 13px; color: #d7e5dc; }
   #log { flex: 1; margin: 4px 12px 14px; background: #070b0f; border: 1px solid #24382e; border-radius: 10px;
@@ -74,6 +67,24 @@
   #resultBtns { margin-top: auto; margin-bottom: calc(9dvh + env(safe-area-inset-bottom)); width: 100%; display: flex; flex-direction: column; gap: 12px; }
   .subBtns { display: flex; gap: 8px; padding: 0 12px; }
   .subBtns .btn { height: 44px; font-size: 13px; }
+  #dungeonMap { position: relative; margin: 8px 12px 0; height: 430px; border: 1px solid #2c4638; border-radius: 12px;
+    background: linear-gradient(180deg, #0d141b 0%, #0d141b 33%, #101a14 33%, #101a14 66%, #141410 66%, #141410 100%); overflow: hidden; }
+  #dungeonMap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .floorLbl { position: absolute; left: 8px; font-size: 11px; font-weight: 800; color: rgba(232,238,242,.5); letter-spacing: .08em; }
+  .mapNode { position: absolute; width: 128px; transform: translate(-50%, -50%); background: rgba(13,20,27,.92);
+    border: 1px solid #2c4638; border-radius: 10px; padding: 6px; cursor: pointer; z-index: 2; }
+  .mapNode.active { border-color: #ffd98a; box-shadow: 0 0 0 1px #ffd98a; }
+  .mapNode.heroHere { box-shadow: 0 0 0 2px #57c785; }
+  .mapNode.active.heroHere { box-shadow: 0 0 0 1px #ffd98a, 0 0 0 3px #57c785; }
+  .mapNode .tile { width: 100%; height: 62px; border-radius: 6px; background-image: url("assets/terrain-tiles.png"); background-size: 400% 300%; background-repeat: no-repeat; }
+  .mapNode .nm { font-size: 12px; font-weight: 700; margin-top: 4px; line-height: 1.35; }
+  .mapNode .mt { font-size: 10px; color: #b9c8c0; line-height: 1.5; }
+  .mapNode .bar { height: 5px; }
+  .heroBadge { display: inline-block; font-size: 10px; font-weight: 800; color: #06230f; background: #57c785; border-radius: 4px; padding: 1px 5px; margin-left: 4px; }
+  .gem { display: inline-block; width: 9px; height: 9px; border-radius: 2px; transform: rotate(45deg); margin-right: 4px; vertical-align: -1px; }
+  #nodeDetail { margin: 8px 12px 0; background: #131e26; border: 1px solid #2c4638; border-radius: 10px; padding: 10px 12px; }
+  #nodeDetail .nm { font-size: 15px; font-weight: 700; }
+  #nodeDetail .mt { font-size: 12px; color: #b9c8c0; line-height: 1.7; }
 </style>
 </head>
 <body>
@@ -97,20 +108,14 @@
     <div id="gameMain">
     <div class="gauge" id="gStamina"><span class="lbl">勇者隊 stamina</span><span class="track"><span class="fill" id="staminaFill"></span></span><span class="num" id="staminaNum">1.00</span></div>
     <div id="alerts"></div>
-    <div class="secHead">天の眼 ― 階層透過マップ（タップで対象ノード変更）</div>
-    <div id="eyeMap"></div>
+    <div class="secHead">ダンジョン設計マップ（タップで対象ノード変更）</div>
+    <div id="dungeonMap"></div>
+    <div id="nodeDetail"></div>
     <div class="secHead">勇者隊（9名）</div>
     <div id="partyFaces"></div>
     <div id="partyNames"></div>
-    <div class="secHead">素材シート</div>
-    <div class="sheetRow">
-      <div class="sheetThumb" style="background-image:url('assets/traps-monsters.png')" title="罠・モンスター"></div>
-      <div class="sheetThumb" style="background-image:url('assets/traps-2.png')" title="罠"></div>
-      <div class="sheetThumb" style="background-image:url('assets/monsters-2.png')" title="モンスター"></div>
-      <div class="sheetThumb" style="background-image:url('assets/feed-status-icons.png')" title="餌場・状態"></div>
-    </div>
     <div id="actions">
-      <div class="cap">手番アクション（アクティブノードに適用されます）</div>
+      <div class="cap">設計アクション（対象ノードに適用されます）</div>
       <div id="actionBtns" style="display:flex;flex-direction:column;gap:10px"></div>
     </div>
     <div class="subBtns">
@@ -128,7 +133,7 @@
       <button class="btn" id="againBtn">もう一度潜らせる</button>
     </div>
   </div>
-  <div class="ver">v0.1.4</div>
+  <div class="ver">v0.2</div>
 </div>
 
 <script src="nono-sfx.js"></script>
@@ -222,19 +227,35 @@ function render() {
     '<div class="alert' + (a.depleted ? " bad" : "") + '"><b>' + a.label + "</b> 最高 danger " + a.maxDanger.toFixed(2) +
     (a.depleted ? "<br>⚠ feed 枯渇ノードあり" : "<br>feed 正常") + "</div>").join("");
 
-  $("eyeMap").innerHTML = [1, 2, 3].map((layer) => {
-    const ns = E.playableNodes(doc).filter((n) => n.layer === layer);
-    return '<div class="layerRow"><div class="layerLbl">B' + layer + 'F</div><div class="nodes">' + ns.map((n) => {
-      const isActive = n.id === doc.core.activeNodeId, isHero = n.id === s.heroNodeId;
-      return '<div class="node' + (isActive ? " active" : "") + (isHero ? " heroHere" : "") + '" data-node="' + n.id + '">' +
-        '<div class="tile" style="background-position:' + tilePos(layer * 2 + (n.layer === 2 && n.id.endsWith("02") ? 1 : 0)) + '"></div>' +
-        '<div style="flex:1;min-width:0"><div class="nm">' + n.label + (isActive ? "（対象）" : "") + (isHero ? "（勇者滞在）" : "") + "</div>" +
-        '<div class="mt">魔物 ' + n.state.monster + "（段階 " + n.metrics.evoStage + "）／罠 " + (n.state.trap ? (TRAP_JA[n.state.trap] || n.state.trap) : "なし") + "<br>" +
-        "feed " + n.metrics.feed.toFixed(2) + "（" + E.crystalStageFor(n.metrics.feed) + "）／danger " + n.metrics.danger.toFixed(2) + "</div>" +
-        '<div class="bar"><i style="width:' + Math.min(100, n.metrics.feed / 1.5 * 100) + '%"></i></div>' +
-        '<div class="bar danger"><i style="width:' + Math.round(n.metrics.danger * 100) + '%"></i></div></div></div>';
-    }).join("") + "</div></div>";
+  const MAP_POS = { node_B1_01: [50, 15], node_B2_01: [28, 47], node_B2_02: [72, 47], node_B3_01: [50, 81] };
+  const GEM_COLORS = ["#5a6a72", "#57c785", "#3fd68f", "#8affc1"];
+  const stageIdx = (feed) => ["stage_0", "stage_1", "stage_2", "stage_3"].indexOf(E.crystalStageFor(feed));
+  const edgesSvg = doc.edges.map((e) => {
+    const a = MAP_POS[e.from], b = MAP_POS[e.to];
+    if (!a || !b) return "";
+    return '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="#3f6d5a" stroke-width="1.6"' +
+      (e.relation === "vertical" ? "" : ' stroke-dasharray="4 3"') + ' vector-effect="non-scaling-stroke"/>';
   }).join("");
+  $("dungeonMap").innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none">' + edgesSvg + "</svg>" +
+    '<div class="floorLbl" style="top:6px">B1F</div><div class="floorLbl" style="top:35%">B2F</div><div class="floorLbl" style="top:68%">B3F</div>' +
+    E.playableNodes(doc).map((n) => {
+      const pos = MAP_POS[n.id];
+      if (!pos) return "";
+      const isActive = n.id === doc.core.activeNodeId, isHero = n.id === s.heroNodeId;
+      const st = stageIdx(n.metrics.feed);
+      return '<div class="mapNode' + (isActive ? " active" : "") + (isHero ? " heroHere" : "") + '" data-node="' + n.id + '" style="left:' + pos[0] + "%;top:" + pos[1] + '%">' +
+        '<div class="tile" style="background-position:' + tilePos(n.layer * 2 + (n.layer === 2 && n.id.endsWith("02") ? 1 : 0)) + '"></div>' +
+        '<div class="nm">' + n.label.replace(/^B\dF /, "") + (isHero ? '<span class="heroBadge">勇者隊</span>' : "") + "</div>" +
+        '<div class="mt">' + n.state.monster + "（段階 " + n.metrics.evoStage + "）<br>罠 " + (n.state.trap ? (TRAP_JA[n.state.trap] || n.state.trap) : "なし") + "</div>" +
+        '<div class="mt"><span class="gem" style="background:' + GEM_COLORS[st] + '"></span>feed ' + n.metrics.feed.toFixed(2) + "</div>" +
+        '<div class="bar"><i style="width:' + Math.min(100, n.metrics.feed / 1.5 * 100) + '%"></i></div>' +
+        '<div class="bar danger"><i style="width:' + Math.round(n.metrics.danger * 100) + '%"></i></div></div>';
+    }).join("");
+  $("nodeDetail").innerHTML = '<div class="nm">' + active.label + "（対象）</div>" +
+    '<div class="mt">魔物 ' + active.state.monster + "（段階 " + active.metrics.evoStage + "）／罠 " + (active.state.trap ? (TRAP_JA[active.state.trap] || active.state.trap) : "なし") + "<br>" +
+    "feed " + active.metrics.feed.toFixed(2) + "（結晶 " + E.crystalStageFor(active.metrics.feed) + "）／danger " + active.metrics.danger.toFixed(2) + "</div>" +
+    '<div class="bar"><i style="width:' + Math.min(100, active.metrics.feed / 1.5 * 100) + '%"></i></div>' +
+    '<div class="bar danger"><i style="width:' + Math.round(active.metrics.danger * 100) + '%"></i></div>';
   document.querySelectorAll("[data-node]").forEach((el) => {
     el.addEventListener("click", () => {
       initAudio();
