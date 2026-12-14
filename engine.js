@@ -501,6 +501,71 @@ function depthAlerts(state) {
   return out;
 }
 
+
+/* 推論（非言語・小型MLP）：数値ベクトルから各所の判定と勇者隊の実力を確率で出す。
+   重みは固定JSONカートリッジ。ルール側の実効値とは独立した「天空の眼の読み」であり、
+   表示はこの確率をもとに面白く出すためのもの（実ダメージ計算には使わない）。 */
+var INFERENCE_WEIGHTS = {
+  hidden: [
+    [2.2, -1.8, 0.0, -0.8, 0.0, 0.0],
+    [0.0, 0.9, 1.6, 0.0, 0.0, -1.2],
+    [0.0, 1.1, 0.0, 1.9, 0.0, -1.4],
+    [0.0, -0.7, 0.0, 0.0, 1.5, 0.0],
+    [0.0, 0.8, 0.0, 0.0, 0.0, -0.6],
+    [0.9, 0.0, -0.9, 0.0, 0.0, 0.0]
+  ],
+  bias: [0, 0, 0, 0, 0.2, 0],
+  out: {
+    breakthrough: [1.5, 0.0, -0.9, 0.0, -0.5, 0.0],
+    trapEvade: [0.0, -1.1, 0.0, 0.0, 0.0, 1.3],
+    heroWin: [1.4, 0.0, -1.2, 0.0, 0.0, 0.0],
+    drain: [-0.3, 0.2, 0.35, 0.0, 0.0, 0.0]
+  },
+  outBias: { breakthrough: 0.4, trapEvade: 0.2, heroWin: 0.3, drain: 0.25 }
+};
+function sigmoid(x) { return 1 / (1 + Math.exp(-x)); }
+function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+/* 入力ベクトルは [stamina, danger, trapDanger, evoStage/3, feed正規化, stamina] の6次元。
+   hidden 6ユニット（余力／罠脅威／魔物脅威／餌場の誘引／深さと消耗／回避余力）→ 出力4種。 */
+function inferFeatures(state, node) {
+  var trapD = node.state.trap ? (TRAP_CATALOG[node.state.trap] || 0) : 0;
+  return [clamp01(state.heroStamina), clamp01(node.metrics.danger), clamp01(trapD),
+    clamp01((node.metrics.evoStage || 1) / 3), clamp01(node.metrics.feed / 1.2), clamp01(state.heroStamina)];
+}
+function inferHidden(x) {
+  return INFERENCE_WEIGHTS.hidden.map(function (row, i) {
+    var sum = INFERENCE_WEIGHTS.bias[i];
+    row.forEach(function (w, j) { sum += w * x[j]; });
+    return Math.tanh(sum);
+  });
+}
+function inferNode(state, node) {
+  var h = inferHidden(inferFeatures(state, node));
+  var o = INFERENCE_WEIGHTS.out, b = INFERENCE_WEIGHTS.outBias;
+  var lin = function (key) { return b[key] + o[key].reduce(function (acc, w, j) { return acc + w * h[j]; }, 0); };
+  return {
+    breakthrough: sigmoid(lin("breakthrough")),
+    trapEvade: sigmoid(lin("trapEvade")),
+    heroWin: sigmoid(lin("heroWin")),
+    drain: clamp01(lin("drain"))
+  };
+}
+/* 勇者隊の実力推論：全ノード平均 danger を相手取った総合読み */
+function inferParty(state) {
+  var ns = playableNodes(state.doc);
+  var avg = ns.reduce(function (a, n) { return a + n.metrics.danger; }, 0) / Math.max(1, ns.length);
+  var pseudo = { state: { trap: null }, metrics: { danger: avg, evoStage: 1, feed: 0.5 }, layer: 2 };
+  var r = inferNode(state, pseudo);
+  return { threat: r.heroWin, breakthrough: r.breakthrough, drain: r.drain };
+}
+function threatGrade(threat) {
+  if (threat >= 0.75) return "甚大";
+  if (threat >= 0.55) return "大";
+  if (threat >= 0.4) return "中";
+  if (threat >= 0.25) return "小";
+  return "僅少";
+}
+
 var api = {
   SAVE_KEY: SAVE_KEY, VERSION: VERSION, GAME_DATA: GAME_DATA,
   HERO_ROSTER: HERO_ROSTER, TRAP_CATALOG: TRAP_CATALOG, ACTION_ORDER: ACTION_ORDER,
@@ -509,7 +574,8 @@ var api = {
   getNode: getNode, playableNodes: playableNodes, crystalStageFor: crystalStageFor,
   effectiveDanger: effectiveDanger, evolvedMonsterName: evolvedMonsterName,
   chooseNextNode: chooseNextNode, depthAlerts: depthAlerts,
-  outcomeLabel: outcomeLabel, outcomeDetail: outcomeDetail, deepClone: deepClone
+  outcomeLabel: outcomeLabel, outcomeDetail: outcomeDetail, deepClone: deepClone,
+  inferNode: inferNode, inferParty: inferParty, threatGrade: threatGrade, INFERENCE_WEIGHTS: INFERENCE_WEIGHTS
 };
 if (typeof module !== "undefined" && module.exports) module.exports = api;
 global.FeedTheDarkEngine = api;
