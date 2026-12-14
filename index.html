@@ -29,12 +29,12 @@
   #titleScreen .logo { width: 88%; margin-top: 6dvh; border-radius: 12px; box-shadow: 0 6px 30px rgba(0,0,0,.55); }
   #titleScreen .mission { margin-top: 14px; font-size: 14px; color: #e6f0e9; text-align: center; line-height: 1.6; padding: 0 18px; }
   #titleBtns { margin-top: 22px; width: 88%; display: flex; flex-direction: column; gap: 12px; }
-  #gameScreen { display: none; flex-direction: column; height: 100dvh; padding-top: calc(env(safe-area-inset-top) + 20px); }
+  #gameScreen { display: none; flex-direction: column; height: 100dvh; padding-top: calc(env(safe-area-inset-top) + 6px); }
   #gameMain { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
-  #stageHead { position: relative; padding: 12px 14px 10px; background: #101820; border-bottom: 1px solid #274035; }
-  #turnTitle { font-size: 20px; font-weight: 800; }
-  #turnSub { font-size: 13px; color: #b9c8c0; margin-top: 2px; }
-  #muteBtn { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 10px; width: 42px; height: 42px; border-radius: 50%;
+  #stageHead { position: relative; padding: 6px 14px 8px; background: #101820; border-bottom: 1px solid #274035; }
+  #turnTitle { font-size: 18px; font-weight: 800; }
+  #turnSub { font-size: 12.5px; color: #b9c8c0; margin-top: 1px; padding-right: 54px; line-height: 1.45; }
+  #muteBtn { position: absolute; top: 6px; right: 10px; width: 42px; height: 42px; border-radius: 50%;
     border: 1px solid #3f6d5a; background: rgba(16,24,32,.88); color: #e8eef2; font-size: 18px; cursor: pointer; z-index: 2; }
   .gauge { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 8px 12px 0; }
   .gauge .lbl { width: 110px; flex: none; color: #b9c8c0; white-space: nowrap; }
@@ -42,7 +42,7 @@
   .gauge .fill { height: 100%; background: #57c785; transition: width .4s; display: block; }
   .gauge.warn .fill { background: #d0a03f; } .gauge.bad .fill { background: #d05a4d; }
   .gauge .num { width: 38px; text-align: right; font-weight: 800; flex: none; }
-  #alerts { display: flex; gap: 6px; padding: 10px 12px 0; }
+  #alerts { display: flex; gap: 6px; padding: 6px 12px 0; }
   .alert { flex: 1; font-size: 11px; line-height: 1.5; background: #131e26; border: 1px solid #2c4638; border-radius: 8px; padding: 6px 8px; }
   .alert.bad { border-color: #8a3b32; } .alert b { color: #9fe8c0; }
   .secHead { padding: 12px 14px 0; font-size: 13px; font-weight: 800; color: #9fe8c0; }
@@ -67,19 +67,32 @@
   #resultBtns { margin-top: auto; margin-bottom: calc(9dvh + env(safe-area-inset-bottom)); width: 100%; display: flex; flex-direction: column; gap: 12px; }
   .subBtns { display: flex; gap: 8px; padding: 0 12px; }
   .subBtns .btn { height: 44px; font-size: 13px; }
-  #dungeonMap { position: relative; margin: 8px 12px 0; height: 560px; border: 1px solid #2c4638; border-radius: 12px;
-    background: radial-gradient(ellipse at 50% 0%, #14202b 0%, #0b1016 70%); overflow: hidden; }
-  #dungeonMap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .floorLbl { position: absolute; left: 8px; font-size: 11px; font-weight: 800; color: rgba(232,238,242,.5); letter-spacing: .08em; }
-  .mapNode { position: absolute; width: 118px; transform: translate(-50%, -50%); background: rgba(13,20,27,.92);
-    border: 1px solid #2c4638; border-radius: 10px; padding: 6px; cursor: pointer; z-index: 2; }
-  .mapNode.active { border-color: #ffd98a; box-shadow: 0 0 0 1px #ffd98a; }
-  .mapNode.heroHere { box-shadow: 0 0 0 2px #57c785; }
-  .mapNode.active.heroHere { box-shadow: 0 0 0 1px #ffd98a, 0 0 0 3px #57c785; }
-  .mapNode .tile { width: 100%; height: 42px; border-radius: 6px; background-image: url("assets/terrain-tiles.png"); background-size: 400% 300%; background-repeat: no-repeat; }
-  .mapNode .nm { font-size: 12px; font-weight: 700; margin-top: 4px; line-height: 1.35; }
-  .mapNode .mt { font-size: 10px; color: #b9c8c0; line-height: 1.5; }
-  .mapNode .bar { height: 5px; }
+  #dungeonMap { margin: 4px 4px 0; }
+  .floorSec { position: relative; margin: 8px 8px 0; padding: 24px 10px 12px; border: 1px solid #2c4638; border-radius: 12px;
+    background: radial-gradient(ellipse at 50% 0%, #14202b 0%, #0b1016 75%); overflow: hidden; }
+  .floorSec .plateBg { position: absolute; left: 3%; right: 3%; top: 30px; bottom: 6px; clip-path: polygon(5% 0, 95% 0, 100% 100%, 0 100%); opacity: .5; }
+  .floorTag { position: absolute; top: 6px; left: 10px; font-size: 11px; font-weight: 800; color: rgba(232,238,242,.55); letter-spacing: .08em; z-index: 2; }
+  .floorGo { position: absolute; top: 4px; right: 8px; z-index: 2; font-size: 11.5px; font-weight: 700; color: #9fe8c0;
+    border: 1px solid #3f6d5a; border-radius: 6px; padding: 3px 8px; background: rgba(16,24,32,.85); cursor: pointer; }
+  .floorRow { position: relative; z-index: 2; display: flex; gap: 8px; justify-content: center; align-items: stretch; }
+  .floorLink { width: 3px; height: 18px; margin: 2px auto 0; background: repeating-linear-gradient(#57c785 0 4px, transparent 4px 7px); }
+  .corridor { flex: none; width: 12px; align-self: center; border-top: 2px dashed #7fb2c9; }
+  .roomCard { position: relative; flex: 1 1 0; max-width: 235px; background: rgba(13,20,27,.95);
+    border: 1px solid #2c4638; border-radius: 10px; padding: 6px; cursor: pointer; }
+  .roomCard.active { border-color: #ffd98a; box-shadow: 0 0 0 1px #ffd98a; }
+  .roomCard.heroHere { box-shadow: 0 0 0 2px #57c785; }
+  .roomCard.active.heroHere { box-shadow: 0 0 0 1px #ffd98a, 0 0 0 3px #57c785; }
+  .roomCard .tile { width: 100%; height: 38px; border-radius: 6px; background-image: url("assets/terrain-tiles.png"); background-size: 400% 300%; background-repeat: no-repeat; }
+  .roomCard .nm { font-size: 12.5px; font-weight: 700; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .roomCard .mt { font-size: 10.5px; color: #b9c8c0; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .roomCard .bar { height: 5px; }
+  .roomCard .objRow { flex-direction: column; flex-wrap: nowrap; gap: 3px; }
+  .roomCard .objChip { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .floorSec.big { padding-top: 26px; }
+  .floorSec.big .roomCard { max-width: 250px; padding: 8px; }
+  .floorSec.big .roomCard .tile { height: 56px; }
+  .floorSec.big .roomCard .nm { font-size: 14px; }
+  .floorSec.big .roomCard .mt { font-size: 11.5px; }
   .heroBadge { display: inline-block; font-size: 10px; font-weight: 800; color: #06230f; background: #57c785; border-radius: 4px; padding: 1px 5px; margin-left: 4px; }
   .gem { display: inline-block; width: 9px; height: 9px; border-radius: 2px; transform: rotate(45deg); margin-right: 4px; vertical-align: -1px; }
   #nodeDetail { margin: 8px 12px 0; background: #131e26; border: 1px solid #2c4638; border-radius: 10px; padding: 10px 12px; }
@@ -125,7 +138,7 @@
       <button class="btn" data-view="2">B2F</button>
       <button class="btn" data-view="3">B3F</button>
     </div>
-    <div class="secHead" id="mapHead">天空の眼 ― 上層から下層まで見渡す（階層タブで各層の設計へ）</div>
+    <div class="secHead" id="mapHead">天空の眼 ― 上層から下層まで見渡す</div>
     <div id="dungeonMap"></div>
     <div id="nodeDetail"></div>
     <div class="secHead">勇者隊（9名）</div>
@@ -158,7 +171,7 @@
       <button class="btn" id="wipeCancelBtn">やめる</button>
     </div>
   </div>
-  <div class="ver">v0.3.2</div>
+  <div class="ver">v0.4.0</div>
 </div>
 
 <script src="nono-sfx.js"></script>
@@ -257,13 +270,14 @@ function render() {
   const GEM_COLORS = ["#5a6a72", "#57c785", "#3fd68f", "#8affc1"];
   const stageIdx = (feed) => ["stage_0", "stage_1", "stage_2", "stage_3"].indexOf(E.crystalStageFor(feed));
   const pct = (x) => Math.round(x * 100) + "%";
-  const nodeCard = (n, pos, wPct, hDiv, big) => {
+  const PLATE_FILL = ["#1b2836", "#1a2b20", "#2b2415"];
+  const nodeCard = (n) => {
     const isActive = n.id === doc.core.activeNodeId, isHero = n.id === s.heroNodeId;
     const st = stageIdx(n.metrics.feed);
     const inf = E.inferNode(s, n);
-    return '<div class="mapNode' + (isActive ? " active" : "") + (isHero ? " heroHere" : "") + '" data-node="' + n.id + '" style="left:' + (pos[0] / wPct) + "%;top:" + (pos[1] / hDiv) + "%" + (big ? ";width:150px" : "") + '">' +
+    return '<div class="roomCard' + (isActive ? " active" : "") + (isHero ? " heroHere" : "") + '" data-node="' + n.id + '">' +
       '<span class="crystal" style="background:' + GEM_COLORS[st] + ";width:" + (9 + st * 4) + "px;height:" + (9 + st * 4) + 'px"></span>' +
-      '<div class="tile" style="background-position:' + tilePos(n.layer * 2 + (n.layer === 2 && n.id.endsWith("02") ? 1 : 0)) + (big ? ";height:58px" : "") + '"></div>' +
+      '<div class="tile" style="background-position:' + tilePos(n.layer * 2 + (n.layer === 2 && n.id.endsWith("02") ? 1 : 0)) + '"></div>' +
       '<div class="nm">' + n.label.replace(/^B\dF /, "") + (isHero ? '<span class="heroBadge">勇者隊</span>' : "") + "</div>" +
       '<div class="objRow"><span class="objChip">魔物 ' + n.state.monster + " 段階" + n.metrics.evoStage + "</span>" +
       (n.state.trap ? '<span class="objChip trap">罠 ' + (TRAP_JA[n.state.trap] || n.state.trap) + "</span>" : '<span class="objChip empty">罠なし</span>') + "</div>" +
@@ -275,42 +289,22 @@ function render() {
     b.classList.toggle("on", String(mapView) === b.dataset.view);
   });
   if (mapView === "overview") {
-    $("mapHead").textContent = "天空の眼 ― 上層から下層まで見渡す（階層タブで各層の設計へ）";
-    $("dungeonMap").style.height = "560px";
-    const MAP_POS = { node_B1_01: [182, 77], node_B2_01: [89, 240], node_B2_02: [271, 240], node_B3_01: [182, 397] };
-    const PLATE_TOP = [45, 205, 365];
-    const PLATE_FILL = ["#1b2836", "#1a2b20", "#2b2415"];
-    const platesSvg = PLATE_TOP.map((Y, i2) =>
-      '<polygon points="70,' + Y + ' 330,' + Y + ' 370,' + (Y + 70) + ' 30,' + (Y + 70) + '" fill="' + PLATE_FILL[i2] + '" stroke="#3f6d5a" stroke-width="1.4"/>' +
-      '<polygon points="30,' + (Y + 70) + ' 370,' + (Y + 70) + ' 370,' + (Y + 84) + ' 30,' + (Y + 84) + '" fill="#0a0f13" stroke="#2c4638" stroke-width="1"/>'
+    $("mapHead").textContent = "天空の眼 ― 上層から下層まで見渡す";
+    const byFloor = { 1: [], 2: [], 3: [] };
+    E.playableNodes(doc).forEach((n) => { byFloor[n.layer].push(n); });
+    $("dungeonMap").innerHTML = [1, 2, 3].map((L) =>
+      '<div class="floorSec"><div class="plateBg" style="background:' + PLATE_FILL[L - 1] + '"></div>' +
+      '<div class="floorTag">B' + L + 'F</div><span class="floorGo" data-floor="' + L + '">設計マップ ▸</span>' +
+      '<div class="floorRow">' + byFloor[L].map((n, i2) => (i2 > 0 ? '<div class="corridor"></div>' : "") + nodeCard(n)).join("") + "</div></div>" +
+      (L < 3 ? '<div class="floorLink"></div>' : "")
     ).join("");
-    const edgesSvg = doc.edges.map((e) => {
-      const a = MAP_POS[e.from], b = MAP_POS[e.to];
-      if (!a || !b) return "";
-      return '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + (e.relation === "vertical" ? "#57c785" : "#7fb2c9") + '" stroke-width="' + (e.relation === "vertical" ? 2.4 : 1.6) + '"' +
-        (e.relation === "vertical" ? "" : ' stroke-dasharray="5 4"') + "/>";
-    }).join("");
-    $("dungeonMap").innerHTML = '<svg viewBox="0 0 400 560" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">' + platesSvg + edgesSvg + "</svg>" +
-      '<div class="floorLbl" style="top:6px">B1F</div><div class="floorLbl" style="top:178px">B2F</div><div class="floorLbl" style="top:338px">B3F</div>' +
-      [1, 2, 3].map((L) => '<div data-floor="' + L + '" style="position:absolute;left:6%;width:88%;top:' + (PLATE_TOP[L - 1] - 6) + "px;height:100px;z-index:1;cursor:pointer" + '"></div>').join("") +
-      E.playableNodes(doc).map((n) => { const pos = MAP_POS[n.id]; return pos ? nodeCard(n, pos, 4, 5.6, false) : ""; }).join("");
   } else {
     const L = mapView;
-    $("mapHead").textContent = "B" + L + "F 設計マップ ― 部屋をタップで対象にし、下の設計アクションで罠とオブジェクトを配置";
-    $("dungeonMap").style.height = "360px";
+    $("mapHead").textContent = "B" + L + "F 設計マップ";
     const fnodes = E.playableNodes(doc).filter((n) => n.layer === L);
-    const FPOS = fnodes.length === 1 ? [[200, 150]] : [[112, 150], [288, 150]];
-    const posOf = {}; fnodes.forEach((n, i2) => { posOf[n.id] = FPOS[i2]; });
-    const fEdges = doc.edges.filter((e) => posOf[e.from] && posOf[e.to]).map((e) => {
-      const a = posOf[e.from], b = posOf[e.to];
-      return '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="#7fb2c9" stroke-width="1.8" stroke-dasharray="5 4"/>';
-    }).join("");
-    const FILL = ["#1b2836", "#1a2b20", "#2b2415"][L - 1];
-    $("dungeonMap").innerHTML = '<svg viewBox="0 0 400 360" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">' +
-      '<polygon points="40,48 360,48 392,214 8,214" fill="' + FILL + '" stroke="#3f6d5a" stroke-width="1.6"/>' +
-      '<polygon points="8,214 392,214 392,232 8,232" fill="#0a0f13" stroke="#2c4638" stroke-width="1"/>' + fEdges + "</svg>" +
-      '<div class="floorLbl" style="top:8px">B' + L + "F</div>" +
-      fnodes.map((n) => nodeCard(n, posOf[n.id], 4, 3.6, true)).join("");
+    $("dungeonMap").innerHTML = '<div class="floorSec big"><div class="plateBg" style="background:' + PLATE_FILL[L - 1] + '"></div>' +
+      '<div class="floorTag">B' + L + 'F</div>' +
+      '<div class="floorRow">' + fnodes.map((n, i2) => (i2 > 0 ? '<div class="corridor"></div>' : "") + nodeCard(n)).join("") + "</div></div>";
   }
   document.querySelectorAll("[data-floor]").forEach((el) => {
     el.addEventListener("click", () => { initAudio(); mapView = Number(el.dataset.floor); playSfx("click"); render(); });
