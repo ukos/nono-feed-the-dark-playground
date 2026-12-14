@@ -67,7 +67,7 @@
   #resultBtns { margin-top: auto; margin-bottom: calc(9dvh + env(safe-area-inset-bottom)); width: 100%; display: flex; flex-direction: column; gap: 12px; }
   .subBtns { display: flex; gap: 8px; padding: 0 12px; }
   .subBtns .btn { height: 44px; font-size: 13px; }
-  #dungeonMap { position: relative; margin: 8px 12px 0; height: 430px; border: 1px solid #2c4638; border-radius: 12px;
+  #dungeonMap { position: relative; margin: 8px 12px 0; height: 560px; border: 1px solid #2c4638; border-radius: 12px;
     background: linear-gradient(180deg, #0d141b 0%, #0d141b 33%, #101a14 33%, #101a14 66%, #141410 66%, #141410 100%); overflow: hidden; }
   #dungeonMap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .floorLbl { position: absolute; left: 8px; font-size: 11px; font-weight: 800; color: rgba(232,238,242,.5); letter-spacing: .08em; }
@@ -76,7 +76,7 @@
   .mapNode.active { border-color: #ffd98a; box-shadow: 0 0 0 1px #ffd98a; }
   .mapNode.heroHere { box-shadow: 0 0 0 2px #57c785; }
   .mapNode.active.heroHere { box-shadow: 0 0 0 1px #ffd98a, 0 0 0 3px #57c785; }
-  .mapNode .tile { width: 100%; height: 62px; border-radius: 6px; background-image: url("assets/terrain-tiles.png"); background-size: 400% 300%; background-repeat: no-repeat; }
+  .mapNode .tile { width: 100%; height: 50px; border-radius: 6px; background-image: url("assets/terrain-tiles.png"); background-size: 400% 300%; background-repeat: no-repeat; }
   .mapNode .nm { font-size: 12px; font-weight: 700; margin-top: 4px; line-height: 1.35; }
   .mapNode .mt { font-size: 10px; color: #b9c8c0; line-height: 1.5; }
   .mapNode .bar { height: 5px; }
@@ -133,7 +133,7 @@
       <button class="btn" id="againBtn">もう一度潜らせる</button>
     </div>
   </div>
-  <div class="ver">v0.2</div>
+  <div class="ver">v0.2.1</div>
 </div>
 
 <script src="nono-sfx.js"></script>
@@ -227,7 +227,7 @@ function render() {
     '<div class="alert' + (a.depleted ? " bad" : "") + '"><b>' + a.label + "</b> 最高 danger " + a.maxDanger.toFixed(2) +
     (a.depleted ? "<br>⚠ feed 枯渇ノードあり" : "<br>feed 正常") + "</div>").join("");
 
-  const MAP_POS = { node_B1_01: [50, 15], node_B2_01: [28, 47], node_B2_02: [72, 47], node_B3_01: [50, 81] };
+  const MAP_POS = { node_B1_01: [50, 13], node_B2_01: [28, 50], node_B2_02: [72, 50], node_B3_01: [50, 87] };
   const GEM_COLORS = ["#5a6a72", "#57c785", "#3fd68f", "#8affc1"];
   const stageIdx = (feed) => ["stage_0", "stage_1", "stage_2", "stage_3"].indexOf(E.crystalStageFor(feed));
   const edgesSvg = doc.edges.map((e) => {
