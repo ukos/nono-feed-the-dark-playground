@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>FEED THE DARK ― No Hero Leaves</title>
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b0f14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FEED THE DARK">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body { font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif; background: #0b0f14; color: #e8eef2; display: flex; justify-content: center; }
+  #app { width: 100%; max-width: 480px; min-height: 100dvh; position: relative; display: flex; flex-direction: column; overflow: hidden; }
+  .ver { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: rgba(255,255,255,.55); z-index: 30; pointer-events: none; }
+  .btn { display: flex; align-items: center; gap: 10px; width: 100%; height: 56px; padding: 0 14px;
+    background: rgba(16,24,32,.94); color: #e8eef2; border: 1px solid #3f6d5a; border-radius: 10px;
+    font-size: 16px; font-weight: 700; text-align: left; white-space: nowrap; overflow: hidden; cursor: pointer; }
+  .btn:active { background: rgba(38,70,54,.95); }
+  .btn small { font-size: 12px; font-weight: 400; color: #b9c8c0; overflow: hidden; text-overflow: ellipsis; }
+  .btn.disabled { opacity: .45; pointer-events: none; }
+  #titleScreen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; z-index: 20; background: #0b0f14; }
+  #titleScreen .logo { width: 88%; margin-top: 9dvh; border-radius: 12px; box-shadow: 0 6px 30px rgba(0,0,0,.55); }
+  #titleScreen .mission { margin-top: 14px; font-size: 14px; color: #e6f0e9; text-align: center; line-height: 1.6; padding: 0 18px; }
+  #titleBtns { margin-top: auto; margin-bottom: 8dvh; width: 88%; display: flex; flex-direction: column; gap: 12px; }
+  #titleHint { font-size: 13px; color: #9fe8c0; text-align: center; min-height: 18px; }
+  #gameScreen { display: none; flex-direction: column; min-height: 100dvh; padding-bottom: 18px; }
+  #stageHead { position: relative; padding: 12px 14px 10px; background: #101820; border-bottom: 1px solid #274035; }
+  #turnTitle { font-size: 20px; font-weight: 800; }
+  #turnSub { font-size: 13px; color: #b9c8c0; margin-top: 2px; }
+  #muteBtn { position: absolute; top: 10px; right: 10px; width: 42px; height: 42px; border-radius: 50%;
+    border: 1px solid #3f6d5a; background: rgba(16,24,32,.88); color: #e8eef2; font-size: 18px; cursor: pointer; z-index: 2; }
+  .gauge { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 8px 12px 0; }
+  .gauge .lbl { width: 110px; flex: none; color: #b9c8c0; white-space: nowrap; }
+  .gauge .track { flex: 1; height: 10px; background: #1c2a33; border-radius: 5px; overflow: hidden; }
+  .gauge .fill { height: 100%; background: #57c785; transition: width .4s; display: block; }
+  .gauge.warn .fill { background: #d0a03f; } .gauge.bad .fill { background: #d05a4d; }
+  .gauge .num { width: 38px; text-align: right; font-weight: 800; flex: none; }
+  #alerts { display: flex; gap: 6px; padding: 10px 12px 0; }
+  .alert { flex: 1; font-size: 11px; line-height: 1.5; background: #131e26; border: 1px solid #2c4638; border-radius: 8px; padding: 6px 8px; }
+  .alert.bad { border-color: #8a3b32; } .alert b { color: #9fe8c0; }
+  .secHead { padding: 12px 14px 0; font-size: 13px; font-weight: 800; color: #9fe8c0; }
+  .layerRow { padding: 6px 12px 0; }
+  .layerLbl { font-size: 12px; color: #b9c8c0; margin-bottom: 4px; }
+  .nodes { display: flex; flex-direction: column; gap: 8px; }
+  .node { background: #131e26; border: 1px solid #2c4638; border-radius: 10px; padding: 8px; cursor: pointer; display: flex; gap: 10px; }
+  .node.active { border-color: #ffd98a; background: #1d2a20; }
+  .node.heroHere { box-shadow: 0 0 0 1px #57c785 inset; }
+  .tile { flex: none; width: 56px; height: 56px; border-radius: 6px; background-image: url("assets/terrain-tiles.png"); background-size: 400% 300%; background-repeat: no-repeat; }
+  .node .nm { font-size: 14px; font-weight: 700; }
+  .node .mt { font-size: 11px; color: #b9c8c0; line-height: 1.6; }
+  .bar { height: 6px; background: #1c2a33; border-radius: 3px; overflow: hidden; margin-top: 2px; }
+  .bar i { display: block; height: 100%; background: #57c785; }
+  .bar.danger i { background: #d07f3f; }
+  #partyFaces { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; padding: 6px 12px 0; }
+  /* 勇者隊シート(1170x658)は上段が肖像カード9枚(y145-331)・下段がちびキャラ。肖像段だけを切り出す */
+  .face { aspect-ratio: 118 / 186; border-radius: 4px; background-image: url("assets/party.png"); background-size: 1009% auto; background-repeat: no-repeat; }
+  #partyNames { font-size: 11px; color: #b9c8c0; line-height: 1.6; padding: 4px 14px 0; }
+  .sheetRow { display: flex; gap: 8px; padding: 6px 12px 0; }
+  .sheetThumb { flex: 1; aspect-ratio: 4 / 3; border-radius: 8px; background-size: contain; background-position: center; background-repeat: no-repeat; border: 1px solid #2c4638; }
+  #actions { padding: 8px 12px; display: flex; flex-direction: column; gap: 10px; }
+  #actions .cap { font-size: 13px; color: #d7e5dc; }
+  #log { flex: 1; margin: 4px 12px 14px; background: #070b0f; border: 1px solid #24382e; border-radius: 10px;
+    padding: 10px 12px; font-size: 13px; line-height: 1.7; overflow-y: auto; min-height: 110px; white-space: pre-wrap; }
+  #resultScreen { display: none; position: absolute; inset: 0; z-index: 15; flex-direction: column; align-items: center; background: #0b0f14; padding: 10dvh 24px 0; }
+  #resultTitle { font-size: 30px; font-weight: 900; letter-spacing: .04em; text-align: center; }
+  #resultDetail { margin-top: 16px; font-size: 15px; line-height: 1.8; text-align: center; color: #e6f0e9; }
+  #resultBtns { margin-top: auto; margin-bottom: 9dvh; width: 100%; display: flex; flex-direction: column; gap: 12px; }
+  .subBtns { display: flex; gap: 8px; padding: 0 12px; }
+  .subBtns .btn { height: 44px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="titleScreen">
+    <img class="logo" src="assets/logo.jpg" alt="FEED THE DARK ― No Hero Leaves">
+    <div class="mission">餌場の魔素で魔物を育て、罠で迎え撃つ。<br>勇者隊を、誰一人帰すな。</div>
+    <div id="titleBtns">
+      <div id="titleHint"></div>
+      <button class="btn" id="tapStartBtn">Tap to Start</button>
+      <button class="btn" id="continueBtn" style="display:none">つづきから</button>
+      <button class="btn" id="newGameBtn" style="display:none">はじめから</button>
+    </div>
+  </div>
+
+  <div id="gameScreen">
+    <div id="stageHead">
+      <button id="muteBtn" title="効果音 ON/OFF">♪</button>
+      <div id="turnTitle">手番 1</div>
+      <div id="turnSub"></div>
+    </div>
+    <div class="gauge" id="gStamina"><span class="lbl">勇者隊 stamina</span><span class="track"><span class="fill" id="staminaFill"></span></span><span class="num" id="staminaNum">1.00</span></div>
+    <div id="alerts"></div>
+    <div class="secHead">天の眼 ― 階層透過マップ（タップで対象ノード変更）</div>
+    <div id="eyeMap"></div>
+    <div class="secHead">勇者隊（9名）</div>
+    <div id="partyFaces"></div>
+    <div id="partyNames"></div>
+    <div class="secHead">素材シート</div>
+    <div class="sheetRow">
+      <div class="sheetThumb" style="background-image:url('assets/traps-monsters.png')" title="罠・モンスター"></div>
+      <div class="sheetThumb" style="background-image:url('assets/traps-2.png')" title="罠"></div>
+      <div class="sheetThumb" style="background-image:url('assets/monsters-2.png')" title="モンスター"></div>
+      <div class="sheetThumb" style="background-image:url('assets/feed-status-icons.png')" title="餌場・状態"></div>
+    </div>
+    <div id="actions">
+      <div class="cap">手番アクション（アクティブノードに適用されます）</div>
+      <div id="actionBtns" style="display:flex;flex-direction:column;gap:10px"></div>
+    </div>
+    <div class="subBtns">
+      <button class="btn" id="toTitleBtn">タイトルへ戻る</button>
+      <button class="btn" id="restartBtn">最初からやり直す</button>
+    </div>
+    <div id="log"></div>
+  </div>
+
+  <div id="resultScreen">
+    <div id="resultTitle"></div>
+    <div id="resultDetail"></div>
+    <div id="resultBtns">
+      <button class="btn" id="againBtn">もう一度潜らせる</button>
+    </div>
+  </div>
+  <div class="ver">v0.1</div>
+</div>
+
+<script src="nono-sfx.js"></script>
+<script>
+  SFX_FILES.click = ["click_001.mp3"];
+  SFX_FILES.ok = ["confirmation_001.mp3"];
+  SFX_FILES.done = ["confirmation_003.mp3"];
+  SFX_FILES.err = ["error_002.mp3"];
+  SFX_FILES.back = ["back_001.mp3"];
+  SFX_FILES.drop = ["drop_001.mp3"];
+</script>
+<script src="engine.js"></script>
+<script>
+"use strict";
+const E = window.FeedTheDarkEngine;
+const $ = (id) => document.getElementById(id);
+const MUTE_KEY = "feed_the_dark_sfx_muted_v1";
+
+let AC = null, master = null, audioReady = false;
+let muted = false;
+try { muted = localStorage.getItem(MUTE_KEY) === "1"; } catch (e) {}
+function initAudio() {
+  if (!AC) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) {
+      AC = new Ctx();
+      master = AC.createGain(); master.gain.value = 0.9; master.connect(AC.destination);
+      sfxInit(AC, master, "assets/sfx/");
+    }
+  }
+  if (AC && AC.state === "suspended") AC.resume();
+  audioReady = true;
+}
+function playSfx(name) { if (!muted) sfx(name); }
+function refreshMuteBtn() { $("muteBtn").textContent = muted ? "―" : "♪"; }
+
+let engine = null;
+function saveGame() {
+  if (!engine) return;
+  try { localStorage.setItem(E.SAVE_KEY, JSON.stringify(engine.state)); } catch (e) {}
+}
+function loadSave() {
+  try {
+    const raw = localStorage.getItem(E.SAVE_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    if (!s || s.appId !== "feed_the_dark" || !s.doc || !Array.isArray(s.doc.nodes)) return null;
+    return s;
+  } catch (e) { return null; }
+}
+function clearSave() { try { localStorage.removeItem(E.SAVE_KEY); } catch (e) {} }
+function adoptState(state) {
+  engine = { state: state };
+  render();
+  if (state.status === "finished") showResult(); else showGame();
+}
+function showGame() {
+  $("titleScreen").style.display = "none";
+  $("resultScreen").style.display = "none";
+  $("gameScreen").style.display = "flex";
+}
+function showTitle() {
+  $("gameScreen").style.display = "none";
+  $("resultScreen").style.display = "none";
+  $("titleScreen").style.display = "flex";
+  refreshTitleButtons();
+}
+function showResult() {
+  const s = engine.state;
+  $("gameScreen").style.display = "none";
+  $("titleScreen").style.display = "none";
+  $("resultScreen").style.display = "flex";
+  $("resultTitle").textContent = E.outcomeLabel(s);
+  $("resultDetail").textContent = E.outcomeDetail(s);
+  playSfx(s.outcome === "victory" ? "done" : "err");
+}
+function tilePos(i) { return (i % 4) * (100 / 3) + "% " + Math.floor(i / 4) * 50 + "%"; }
+function facePos(i) { return (2.0 + i * 11.96) + "% 30.5%"; }
+const TRAP_JA = { dart_wall: "ダーツウォール", floor_spikes: "フロアスパイク", pitfall_spikes: "落穴スパイク", frost_rune: "フロストルーン" };
+
+function render() {
+  const s = engine.state, doc = s.doc;
+  const active = E.getNode(doc, doc.core.activeNodeId);
+  $("turnTitle").textContent = s.status === "running" ? "手番 " + (doc.core.stepCount + 1) : "決着";
+  $("turnSub").textContent = "完了 " + doc.core.stepCount + " 手番／対象：" + active.label + "／勇者は " + E.getNode(doc, s.heroNodeId).label + " に滞在（前進まで " + (3 - s.sinceAdvance) + " 手番）";
+  $("staminaNum").textContent = s.heroStamina.toFixed(2);
+  $("staminaFill").style.width = Math.round(s.heroStamina * 100) + "%";
+  $("gStamina").className = "gauge" + (s.heroStamina <= 0.25 ? " bad" : s.heroStamina <= 0.5 ? " warn" : "");
+
+  $("alerts").innerHTML = E.depthAlerts(s).map((a) =>
+    '<div class="alert' + (a.depleted ? " bad" : "") + '"><b>' + a.label + "</b> 最高 danger " + a.maxDanger.toFixed(2) +
+    (a.depleted ? "<br>⚠ feed 枯渇ノードあり" : "<br>feed 正常") + "</div>").join("");
+
+  $("eyeMap").innerHTML = [1, 2, 3].map((layer) => {
+    const ns = E.playableNodes(doc).filter((n) => n.layer === layer);
+    return '<div class="layerRow"><div class="layerLbl">B' + layer + 'F</div><div class="nodes">' + ns.map((n) => {
+      const isActive = n.id === doc.core.activeNodeId, isHero = n.id === s.heroNodeId;
+      return '<div class="node' + (isActive ? " active" : "") + (isHero ? " heroHere" : "") + '" data-node="' + n.id + '">' +
+        '<div class="tile" style="background-position:' + tilePos(layer * 2 + (n.layer === 2 && n.id.endsWith("02") ? 1 : 0)) + '"></div>' +
+        '<div style="flex:1;min-width:0"><div class="nm">' + n.label + (isActive ? "（対象）" : "") + (isHero ? "（勇者滞在）" : "") + "</div>" +
+        '<div class="mt">魔物 ' + n.state.monster + "（段階 " + n.metrics.evoStage + "）／罠 " + (n.state.trap ? (TRAP_JA[n.state.trap] || n.state.trap) : "なし") + "<br>" +
+        "feed " + n.metrics.feed.toFixed(2) + "（" + E.crystalStageFor(n.metrics.feed) + "）／danger " + n.metrics.danger.toFixed(2) + "</div>" +
+        '<div class="bar"><i style="width:' + Math.min(100, n.metrics.feed / 1.5 * 100) + '%"></i></div>' +
+        '<div class="bar danger"><i style="width:' + Math.round(n.metrics.danger * 100) + '%"></i></div></div></div>';
+    }).join("") + "</div></div>";
+  }).join("");
+  document.querySelectorAll("[data-node]").forEach((el) => {
+    el.addEventListener("click", () => {
+      initAudio();
+      if (E.setActiveNode(engine, el.dataset.node)) { playSfx("click"); saveGame(); render(); }
+    });
+  });
+
+  $("partyFaces").innerHTML = E.HERO_ROSTER.map((h, i) =>
+    '<div class="face" style="background-position:' + facePos(i) + '" title="' + h.name + '"></div>').join("");
+  $("partyNames").textContent = E.HERO_ROSTER.map((h) => h.name).join("／") + " ― 滞在：" + E.getNode(doc, s.heroNodeId).label;
+
+  $("actionBtns").innerHTML = E.ACTION_ORDER.map((key) => {
+    const a = doc.actions[key];
+    let extra = "";
+    if (key.startsWith("place_trap_")) {
+      const t = key.replace("place_trap_", "");
+      extra = "danger カタログ " + E.TRAP_CATALOG[t].toFixed(2) + "（現行と大きい方）";
+    } else if (key === "evolve_monster") extra = "feed -0.35／danger +0.20（feed<0.10 は不可）";
+    else if (key === "feed_node") extra = "feed +0.30";
+    else if (key === "expand_corridor") extra = "辺 " + doc.edges.length + " 本";
+    const dis = !E.canDoAction(s, key).ok;
+    return '<button class="btn' + (dis ? " disabled" : "") + '" data-action="' + key + '"><span>' + a.label + "</span>" + (extra ? "<small>" + extra + "</small>" : "") + "</button>";
+  }).join("");
+  document.querySelectorAll("[data-action]").forEach((b) => {
+    b.addEventListener("click", () => onAction(b.dataset.action));
+  });
+
+  $("log").textContent = s.logs.slice(-60).join("\n");
+  $("log").scrollTop = $("log").scrollHeight;
+  refreshMuteBtn();
+}
+
+function onAction(key) {
+  if (!engine || engine.state.status !== "running") return;
+  initAudio();
+  const before = engine.state.doc.core.stepCount;
+  const ok = E.doAction(engine, key);
+  if (!ok) { playSfx("err"); render(); return; }
+  playSfx(key === "evolve_monster" || key === "expand_corridor" ? "drop" : "click");
+  if (engine.state.doc.core.stepCount !== before) saveGame();
+  render();
+  if (engine.state.status === "finished") { saveGame(); showResult(); }
+}
+
+$("againBtn").addEventListener("click", () => {
+  initAudio(); playSfx("ok"); clearSave();
+  engine = E.createGame(); saveGame(); render(); showGame();
+});
+$("restartBtn").addEventListener("click", () => {
+  initAudio(); playSfx("back"); clearSave();
+  engine = E.createGame(); saveGame(); render(); showGame();
+});
+$("toTitleBtn").addEventListener("click", () => { initAudio(); playSfx("back"); showTitle(); });
+$("muteBtn").addEventListener("click", () => {
+  initAudio();
+  muted = !muted;
+  try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); } catch (e) {}
+  refreshMuteBtn();
+  if (!muted) playSfx("click");
+});
+
+// BGMなし（ユーザー決定 2026-12-14）：タイトルの2タップゲートは置かず、ボタンは1タップ目から効く。
+// 音はタップの中で AudioContext を生成・resume して解錠する（効果音のみ）。
+function refreshTitleButtons() {
+  const saved = loadSave();
+  if (saved && saved.status === "running") {
+    $("tapStartBtn").style.display = "none";
+    $("continueBtn").style.display = "flex";
+    $("newGameBtn").style.display = "flex";
+    $("titleHint").textContent = "セーブデータがあります";
+  } else {
+    $("tapStartBtn").style.display = "flex";
+    $("continueBtn").style.display = "none";
+    $("newGameBtn").style.display = "none";
+    $("titleHint").textContent = "";
+  }
+}
+refreshTitleButtons();
+$("tapStartBtn").addEventListener("click", () => {
+  initAudio(); playSfx("ok"); clearSave();
+  engine = E.createGame(); saveGame(); render(); showGame();
+});
+$("continueBtn").addEventListener("click", () => {
+  initAudio();
+  const saved = loadSave();
+  if (saved) { playSfx("ok"); adoptState(saved); }
+});
+$("newGameBtn").addEventListener("click", () => {
+  initAudio(); playSfx("ok"); clearSave();
+  engine = E.createGame(); saveGame(); render(); showGame();
+});
+document.addEventListener("touchend", () => { if (!audioReady && engine) initAudio(); }, { passive: true });
+</script>
+</body>
+</html>
