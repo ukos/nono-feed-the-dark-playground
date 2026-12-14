@@ -171,7 +171,7 @@
       <button class="btn" id="wipeCancelBtn">やめる</button>
     </div>
   </div>
-  <div class="ver">v0.4.1</div>
+  <div class="ver">v0.4.2</div>
 </div>
 
 <script src="nono-sfx.js"></script>
@@ -220,8 +220,20 @@ function loadSave() {
     if (!raw) return null;
     const s = JSON.parse(raw);
     if (!s || s.appId !== "feed_the_dark" || !s.doc || !Array.isArray(s.doc.nodes)) return null;
+    if (Array.isArray(s.logs)) s.logs = s.logs.map(migrateLogText);
     return s;
   } catch (e) { return null; }
+}
+function migrateLogText(t) {
+  if (typeof t !== "string") return t;
+  let out = t;
+  Object.keys(MONSTER_JA).forEach((k) => { out = out.split(k).join(MONSTER_JA[k]); });
+  Object.keys(TRAP_JA).forEach((k) => { out = out.split(k).join(TRAP_JA[k]); });
+  out = out.split("heroStamina").join("勇者隊の体力");
+  out = out.split("danger").join("危険度");
+  out = out.split("feed").join("魔素");
+  out = out.replace(/stage_(\d)/g, "段階$1");
+  return out;
 }
 function clearSave() { try { localStorage.removeItem(E.SAVE_KEY); } catch (e) {} }
 function adoptState(state) {
