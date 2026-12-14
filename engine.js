@@ -342,6 +342,9 @@ function chooseNextNode(doc, heroNodeId) {
 }
 
 /* ---------- ゲーム状態 ---------- */
+var MONSTER_JA = { goblin_scout: "ゴブリン・スカウト", hobgoblin_raider: "ホブゴブリン・レイダー", dire_goblin_warlord: "ダイアゴブリン将軍", orc_brute: "オーク・ブルート", orc_berserker: "オーク・バーサーカー", crimson_ogre_chieftain: "緋のオーガ酋長", mimic_chest: "ミミック・チェスト", abyssal_coffer: "深淵の宝箱", dread_vault_fiend: "恐怖の金庫魔", lich_warden: "リッチ・ウォーデン", soul_archlich: "ソウル・アークリッチ", abyss_sovereign: "深淵の君主" };
+var TRAP_JA_LOG = { dart_wall: "ダーツウォール", floor_spikes: "フロアスパイク", pitfall_spikes: "落穴スパイク", frost_rune: "フロストルーン" };
+function monsterJa(id) { return MONSTER_JA[id] || id; }
 function log(state, msg) { state.logs.push(msg); }
 
 function resolveEntry(state, nodeId) {
@@ -350,14 +353,14 @@ function resolveEntry(state, nodeId) {
   if (node.state.trap) {
     state.heroStamina = round4(clamp(state.heroStamina - g.heroStaminaTrapPenalty, 0, 1));
     doc.core.globals.heroStamina = state.heroStamina;
-    log(state, "罠 " + node.state.trap + " 発動：heroStamina -" + fmt(g.heroStaminaTrapPenalty) + " → " + fmt(state.heroStamina));
+    log(state, "罠 " + (TRAP_JA_LOG[node.state.trap] || node.state.trap) + " 発動：勇者隊の体力 -" + fmt(g.heroStaminaTrapPenalty) + " → " + fmt(state.heroStamina));
     if (state.heroStamina <= 0) return;
   } else log(state, "罠なし。");
   var eff = effectiveDanger(node, g);
   var dmg = round4(eff * 0.10);
   state.heroStamina = round4(clamp(state.heroStamina - dmg, 0, 1));
   doc.core.globals.heroStamina = state.heroStamina;
-  log(state, "戦闘：実効 danger " + fmt(eff) + (node.metrics.feed >= g.feedAttractionThreshold ? "（誘引 +0.08 込み）" : "") + " ×0.10 = -" + fmt(dmg) + " → heroStamina " + fmt(state.heroStamina));
+  log(state, "戦闘：実効危険度 " + fmt(eff) + (node.metrics.feed >= g.feedAttractionThreshold ? "（誘引 +0.08 込み）" : "") + " ×0.10 = -" + fmt(dmg) + " → 勇者隊の体力 " + fmt(state.heroStamina));
 }
 
 function checkEnd(state) {
@@ -409,7 +412,7 @@ function doAction(engine, actionKey) {
   var s = engine.state;
   var chk = canDoAction(s, actionKey);
   if (!chk.ok) {
-    if (chk.reason === "feed_depleted") log(s, "進化不可：対象ノードの feed が枯渇（<0.10）。ターンは消費しない。");
+    if (chk.reason === "feed_depleted") log(s, "進化不可：対象の部屋の魔素が枯渇（0.10未満）。ターンは消費しない。");
     return false;
   }
   var doc = s.doc, g = doc.core.globals;
@@ -419,16 +422,16 @@ function doAction(engine, actionKey) {
   var heroNode = getNode(doc, s.heroNodeId);
   if (heroNode && heroNode.metrics.feed >= g.feedAttractionThreshold) {
     s.heroStamina = round4(clamp(s.heroStamina + g.heroStaminaGainOnForage, 0, 1));
-    log(s, "補給：滞在ノード feed " + fmt(heroNode.metrics.feed) + " >= 0.60 → heroStamina +" + fmt(g.heroStaminaGainOnForage) + " → " + fmt(s.heroStamina));
-  } else log(s, "補給なし（滞在ノード feed " + (heroNode ? fmt(heroNode.metrics.feed) : "-") + " < 0.60）。");
+    log(s, "補給：滞在する部屋の魔素 " + fmt(heroNode.metrics.feed) + " >= 0.60 → 勇者隊の体力 +" + fmt(g.heroStaminaGainOnForage) + " → " + fmt(s.heroStamina));
+  } else log(s, "補給なし（滞在する部屋の魔素 " + (heroNode ? fmt(heroNode.metrics.feed) : "-") + " < 0.60）。");
   // (2) feed decay 全ノード
   playableNodes(doc).forEach(function (n) { n.metrics.feed = round4(Math.max(0, n.metrics.feed - g.feedDecayPerStep)); });
   refreshCrystalStages(doc);
-  log(s, "feed 自然消費：全ノード -" + fmt(g.feedDecayPerStep));
+  log(s, "魔素の自然消費：全部屋 -" + fmt(g.feedDecayPerStep));
   // (3) stamina drain
   s.heroStamina = round4(clamp(s.heroStamina - g.heroStaminaDrainPerStep, 0, 1));
   doc.core.globals.heroStamina = s.heroStamina;
-  log(s, "消耗：heroStamina -" + fmt(g.heroStaminaDrainPerStep) + " → " + fmt(s.heroStamina));
+  log(s, "消耗：勇者隊の体力 -" + fmt(g.heroStaminaDrainPerStep) + " → " + fmt(s.heroStamina));
   if (checkEnd(s)) return true;
   // (4) アクション（エンジン applyAction）
   var prevActive = getNode(doc, doc.core.activeNodeId);
@@ -443,17 +446,17 @@ function doAction(engine, actionKey) {
     var cat = TRAP_CATALOG[trapId];
     targetNode.state.trap = trapId;
     targetNode.metrics.danger = Math.max(prevDanger, cat);
-    log(s, "罠設置：" + trapId + "、danger は max（現行 " + fmt(prevDanger) + "／カタログ " + fmt(cat) + "）= " + fmt(targetNode.metrics.danger));
+    log(s, "罠設置：" + (TRAP_JA_LOG[trapId] || trapId) + "、危険度は現行とカタログの大きい方（現行 " + fmt(prevDanger) + "／カタログ " + fmt(cat) + "）= " + fmt(targetNode.metrics.danger));
   } else if (actionKey === "place_trap") {
-    log(s, "罠設置（汎用）：pitfall_spikes、danger " + fmt(targetNode.metrics.danger));
+    log(s, "罠設置（汎用）：落穴スパイク、危険度 " + fmt(targetNode.metrics.danger));
   } else if (actionKey === "evolve_monster") {
     var newName = evolvedMonsterName(prevMonster, targetNode.metrics.evoStage, g);
     targetNode.state.monster = newName;
-    log(s, "進化：" + prevMonster + " → " + newName + "（段階 " + targetNode.metrics.evoStage + "）、feed " + fmt(targetNode.metrics.feed) + "、danger " + fmt(targetNode.metrics.danger));
+    log(s, "進化：" + monsterJa(prevMonster) + " → " + monsterJa(newName) + "（段階 " + targetNode.metrics.evoStage + "）、魔素 " + fmt(targetNode.metrics.feed) + "、危険度 " + fmt(targetNode.metrics.danger));
   } else if (actionKey === "expand_corridor") {
     log(s, "通路拡張：辺は現在 " + doc.edges.length + " 本。");
   } else if (actionKey === "feed_node") {
-    log(s, "餌場投入：" + targetNode.label + " の feed → " + fmt(targetNode.metrics.feed) + "（" + crystalStageFor(targetNode.metrics.feed) + "）");
+    log(s, "餌場投入：" + targetNode.label + " の魔素 → " + fmt(targetNode.metrics.feed) + "（" + (crystalStageFor(targetNode.metrics.feed) === "depleted" ? "枯渇" : "結晶" + crystalStageFor(targetNode.metrics.feed).replace("stage_", "段階")) + "）");
   } else if (actionKey === "focus_next") {
     log(s, "焦点移動：アクティブは " + active.label + "。");
   }

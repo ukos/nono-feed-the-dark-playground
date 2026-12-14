@@ -130,7 +130,7 @@
       <div id="turnSub"></div>
     </div>
     <div id="gameMain">
-    <div class="gauge" id="gStamina"><span class="lbl">勇者隊 stamina</span><span class="track"><span class="fill" id="staminaFill"></span></span><span class="num" id="staminaNum">1.00</span></div>
+    <div class="gauge" id="gStamina"><span class="lbl">勇者隊の体力</span><span class="track"><span class="fill" id="staminaFill"></span></span><span class="num" id="staminaNum">1.00</span></div>
     <div id="alerts"></div>
     <div class="mapTabs" id="mapTabs">
       <button class="btn on" data-view="overview">天空の眼</button>
@@ -171,7 +171,7 @@
       <button class="btn" id="wipeCancelBtn">やめる</button>
     </div>
   </div>
-  <div class="ver">v0.4.0</div>
+  <div class="ver">v0.4.1</div>
 </div>
 
 <script src="nono-sfx.js"></script>
@@ -252,6 +252,9 @@ function showResult() {
 }
 function tilePos(i) { return (i % 4) * (100 / 3) + "% " + Math.floor(i / 4) * 50 + "%"; }
 function facePos(i) { return (2.0 + i * 11.96) + "% 30.5%"; }
+const MONSTER_JA = { goblin_scout: "ゴブリン・スカウト", hobgoblin_raider: "ホブゴブリン・レイダー", dire_goblin_warlord: "ダイアゴブリン将軍", orc_brute: "オーク・ブルート", orc_berserker: "オーク・バーサーカー", crimson_ogre_chieftain: "緋のオーガ酋長", mimic_chest: "ミミック・チェスト", abyssal_coffer: "深淵の宝箱", dread_vault_fiend: "恐怖の金庫魔", lich_warden: "リッチ・ウォーデン", soul_archlich: "ソウル・アークリッチ", abyss_sovereign: "深淵の君主" };
+const monsterJa = (id) => MONSTER_JA[id] || id;
+const crystalJa = (st) => st === "depleted" ? "枯渇" : "結晶" + st.replace("stage_", "段階");
 const TRAP_JA = { dart_wall: "ダーツウォール", floor_spikes: "フロアスパイク", pitfall_spikes: "落穴スパイク", frost_rune: "フロストルーン" };
 
 function render() {
@@ -264,8 +267,8 @@ function render() {
   $("gStamina").className = "gauge" + (s.heroStamina <= 0.25 ? " bad" : s.heroStamina <= 0.5 ? " warn" : "");
 
   $("alerts").innerHTML = E.depthAlerts(s).map((a) =>
-    '<div class="alert' + (a.depleted ? " bad" : "") + '"><b>' + a.label + "</b> 最高 danger " + a.maxDanger.toFixed(2) +
-    (a.depleted ? "<br>⚠ feed 枯渇ノードあり" : "<br>feed 正常") + "</div>").join("");
+    '<div class="alert' + (a.depleted ? " bad" : "") + '"><b>' + a.label + "</b> 最高危険度 " + a.maxDanger.toFixed(2) +
+    (a.depleted ? "<br>⚠ 魔素枯渇の部屋あり" : "<br>魔素 正常") + "</div>").join("");
 
   const GEM_COLORS = ["#5a6a72", "#57c785", "#3fd68f", "#8affc1"];
   const stageIdx = (feed) => ["stage_0", "stage_1", "stage_2", "stage_3"].indexOf(E.crystalStageFor(feed));
@@ -279,9 +282,9 @@ function render() {
       '<span class="crystal" style="background:' + GEM_COLORS[st] + ";width:" + (9 + st * 4) + "px;height:" + (9 + st * 4) + 'px"></span>' +
       '<div class="tile" style="background-position:' + tilePos(n.layer * 2 + (n.layer === 2 && n.id.endsWith("02") ? 1 : 0)) + '"></div>' +
       '<div class="nm">' + n.label.replace(/^B\dF /, "") + (isHero ? '<span class="heroBadge">勇者隊</span>' : "") + "</div>" +
-      '<div class="objRow"><span class="objChip">魔物 ' + n.state.monster + " 段階" + n.metrics.evoStage + "</span>" +
+      '<div class="objRow"><span class="objChip">魔物 ' + monsterJa(n.state.monster) + " 段階" + n.metrics.evoStage + "</span>" +
       (n.state.trap ? '<span class="objChip trap">罠 ' + (TRAP_JA[n.state.trap] || n.state.trap) + "</span>" : '<span class="objChip empty">罠なし</span>') + "</div>" +
-      '<div class="mt"><span class="gem" style="background:' + GEM_COLORS[st] + '"></span>feed ' + n.metrics.feed.toFixed(2) + "／推論 突破" + pct(inf.breakthrough) + "</div>" +
+      '<div class="mt"><span class="gem" style="background:' + GEM_COLORS[st] + '"></span>魔素 ' + n.metrics.feed.toFixed(2) + "／推論 突破" + pct(inf.breakthrough) + "</div>" +
       '<div class="bar"><i style="width:' + Math.min(100, n.metrics.feed / 1.5 * 100) + '%"></i></div>' +
       '<div class="bar danger"><i style="width:' + Math.round(n.metrics.danger * 100) + '%"></i></div></div>';
   };
@@ -310,8 +313,8 @@ function render() {
     el.addEventListener("click", () => { initAudio(); mapView = Number(el.dataset.floor); playSfx("click"); render(); });
   });
   $("nodeDetail").innerHTML = '<div class="nm">' + active.label + "（対象）</div>" +
-    '<div class="mt">魔物 ' + active.state.monster + "（段階 " + active.metrics.evoStage + "）／罠 " + (active.state.trap ? (TRAP_JA[active.state.trap] || active.state.trap) : "なし") + "<br>" +
-    "feed " + active.metrics.feed.toFixed(2) + "（結晶 " + E.crystalStageFor(active.metrics.feed) + "）／danger " + active.metrics.danger.toFixed(2) + "</div>" +
+    '<div class="mt">魔物 ' + monsterJa(active.state.monster) + "（段階 " + active.metrics.evoStage + "）／罠 " + (active.state.trap ? (TRAP_JA[active.state.trap] || active.state.trap) : "なし") + "<br>" +
+    "魔素 " + active.metrics.feed.toFixed(2) + "（" + crystalJa(E.crystalStageFor(active.metrics.feed)) + "）／危険度 " + active.metrics.danger.toFixed(2) + "</div>" +
     '<div class="bar"><i style="width:' + Math.min(100, active.metrics.feed / 1.5 * 100) + '%"></i></div>' +
     '<div class="bar danger"><i style="width:' + Math.round(active.metrics.danger * 100) + '%"></i></div>' +
     (() => { const inf = E.inferNode(s, active); const verdict = inf.heroWin >= 0.6 ? "戦闘は勇者側有利" : inf.heroWin >= 0.45 ? "戦闘は互角" : "戦闘は魔物側有利"; return '<div class="mt" style="margin-top:6px">天空の眼の推論 ― 突破確率 ' + pct(inf.breakthrough) + "／罠回避 " + pct(inf.trapEvade) + "／" + verdict + "／想定消耗 " + inf.drain.toFixed(2) + "</div>"; })();
@@ -334,9 +337,9 @@ function render() {
     let extra = "";
     if (key.startsWith("place_trap_")) {
       const t = key.replace("place_trap_", "");
-      extra = "danger カタログ " + E.TRAP_CATALOG[t].toFixed(2) + "（現行と大きい方）";
-    } else if (key === "evolve_monster") extra = "feed -0.35／danger +0.20（feed<0.10 は不可）";
-    else if (key === "feed_node") extra = "feed +0.30";
+      extra = "危険度 " + E.TRAP_CATALOG[t].toFixed(2) + "（現行と大きい方）";
+    } else if (key === "evolve_monster") extra = "魔素 -0.35／危険度 +0.20（魔素0.10未満は不可）";
+    else if (key === "feed_node") extra = "魔素 +0.30";
     else if (key === "expand_corridor") extra = "辺 " + doc.edges.length + " 本";
     const dis = !E.canDoAction(s, key).ok;
     return '<button class="btn' + (dis ? " disabled" : "") + '" data-action="' + key + '"><span>' + a.label + "</span>" + (extra ? "<small>" + extra + "</small>" : "") + "</button>";
