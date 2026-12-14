@@ -15,9 +15,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  html, body { height: 100%; }
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   body { font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif; background: #0b0f14; color: #e8eef2; display: flex; justify-content: center; }
-  #app { width: 100%; max-width: 480px; min-height: 100dvh; position: relative; display: flex; flex-direction: column; overflow: hidden; }
+  #app { width: 100%; max-width: 480px; height: 100dvh; position: relative; display: flex; flex-direction: column; overflow: hidden; }
   .ver { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: rgba(255,255,255,.55); z-index: 30; pointer-events: none; }
   .btn { display: flex; align-items: center; gap: 10px; width: 100%; height: 56px; padding: 0 14px;
     background: rgba(16,24,32,.94); color: #e8eef2; border: 1px solid #3f6d5a; border-radius: 10px;
@@ -29,7 +29,8 @@
   #titleScreen .logo { width: 88%; margin-top: 6dvh; border-radius: 12px; box-shadow: 0 6px 30px rgba(0,0,0,.55); }
   #titleScreen .mission { margin-top: 14px; font-size: 14px; color: #e6f0e9; text-align: center; line-height: 1.6; padding: 0 18px; }
   #titleBtns { margin-top: 22px; width: 88%; display: flex; flex-direction: column; gap: 12px; }
-  #gameScreen { display: none; flex-direction: column; min-height: 100dvh; padding-top: env(safe-area-inset-top); padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+  #gameScreen { display: none; flex-direction: column; height: 100dvh; padding-top: calc(env(safe-area-inset-top) + 20px); }
+  #gameMain { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
   #stageHead { position: relative; padding: 12px 14px 10px; background: #101820; border-bottom: 1px solid #274035; }
   #turnTitle { font-size: 20px; font-weight: 800; }
   #turnSub { font-size: 13px; color: #b9c8c0; margin-top: 2px; }
@@ -93,6 +94,7 @@
       <div id="turnTitle">手番 1</div>
       <div id="turnSub"></div>
     </div>
+    <div id="gameMain">
     <div class="gauge" id="gStamina"><span class="lbl">勇者隊 stamina</span><span class="track"><span class="fill" id="staminaFill"></span></span><span class="num" id="staminaNum">1.00</span></div>
     <div id="alerts"></div>
     <div class="secHead">天の眼 ― 階層透過マップ（タップで対象ノード変更）</div>
@@ -116,6 +118,7 @@
       <button class="btn" id="restartBtn">最初からやり直す</button>
     </div>
     <div id="log"></div>
+    </div>
   </div>
 
   <div id="resultScreen">
@@ -125,7 +128,7 @@
       <button class="btn" id="againBtn">もう一度潜らせる</button>
     </div>
   </div>
-  <div class="ver">v0.1.3</div>
+  <div class="ver">v0.1.4</div>
 </div>
 
 <script src="nono-sfx.js"></script>
