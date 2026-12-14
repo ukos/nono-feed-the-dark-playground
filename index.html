@@ -160,7 +160,7 @@
       <button class="btn" id="againBtn">もう一度潜らせる</button>
     </div>
   </div>
-  <div class="ver">v0.3</div>
+  <div class="ver">v0.3.1</div>
 </div>
 
 <script src="nono-sfx.js"></script>
@@ -229,14 +229,6 @@ function showTitle() {
   $("resultScreen").style.display = "none";
   $("titleScreen").style.display = "flex";
   refreshTitleButtons();
-document.querySelectorAll("#mapTabs [data-view]").forEach((b) => {
-  b.addEventListener("click", () => {
-    initAudio();
-    mapView = b.dataset.view === "overview" ? "overview" : Number(b.dataset.view);
-    playSfx("click");
-    if (engine) render();
-  });
-});
 }
 function showResult() {
   const s = engine.state;
@@ -463,6 +455,14 @@ function refreshTitleButtons() {
   }
 }
 refreshTitleButtons();
+document.querySelectorAll("#mapTabs [data-view]").forEach((b) => {
+  b.addEventListener("click", () => {
+    initAudio();
+    mapView = b.dataset.view === "overview" ? "overview" : Number(b.dataset.view);
+    playSfx("click");
+    if (engine) render();
+  });
+});
 $("tapStartBtn").addEventListener("click", () => {
   initAudio(); playSfx("ok"); clearSave();
   engine = E.createGame(); saveGame(); render(); showGame();
