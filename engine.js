@@ -1,4 +1,11 @@
-/* FEED THE DARK ― No Hero Leaves: engine.js (v1.3.0)
+/* FEED THE DARK ― No Hero Leaves: engine.js (v1.4.0)
+v1.4.0 追加（2026-12-15 ユーザー決定）: 勇者隊9名の役割と、推論AIによる状態異常。
+隊員ごとに役割の機能（レンジャーの罠見破り／聖職者の毒耐性と癒し／盾兵の肩代わり／
+大魔導士の対格上と脆さ／アサシンの進路嗅ぎ分け／指揮官の精神の要 等）を持たせ、
+入室ごとに小型MLP（重み固定・決定的）で隊員の身体と精神を判定し、重傷／神経衰弱／
+逃走／裏切り（魔素の濃い部屋でのみ稀に発生し、ダンジョン側の守り手として残る）を
+発生させる。隊の体力は従来どおり隊全体で1本（毎隊1.0）。状態異常は機能の喪失と
+実効戦力の低下として効く。学習の要約には「どの役割を失ったか」も乗る。
 v1.3.0 追加（2026-12-15 ユーザー決定）: エンドレスモード。最終ステージ（超上級）を
 クリアした後は、同じダンジョンでゴールなく勇者隊と相対し続ける（終わりはコア破壊のみ）。
 エンドレスでは学習の要約が退けた回数とともに緩やかに深まり続ける（罠知識の上限上昇と
@@ -38,7 +45,7 @@ NONO GAMES 共通コア socialCore.js は使わない（企画ブリーフ PREMI
 
 var SAVE_KEY = "feed_the_dark_save_v2";       // 新形式へ切り替え（旧 v1 は破棄）
 var OLD_SAVE_KEY = "feed_the_dark_save_v1";
-var VERSION = "1.3.0";
+var VERSION = "1.4.0";
 
 function deepClone(o) { return JSON.parse(JSON.stringify(o)); }
 function round4(v) { return Number(Number(v).toFixed(4)); }
@@ -122,6 +129,45 @@ var HERO_ROSTER = [
   { id: "spearman", name: "王室槍兵", role: "ハルバディア：中衛制圧・迎撃" },
   { id: "alchemist", name: "王室戦闘錬金術師", role: "アルケミスト：補給調合・耐性付与" }
 ];
+
+/* ---------- 勇者隊の隊員（役割・状態異常、v1.4.0） ----------
+   隊員は波（1隊）ごとに全員そろって来訪し、波の中で状態が変化する。
+   状態は波をまたがない（次の隊は新しい遠征隊）。ただし裏切った隊員だけは
+   その部屋の守り手としてダンジョン側に残り続ける（state.defenders）。 */
+var MEMBER_TRAITS = {
+  commander:     { body: 0.55, mind: 0.90 },  // 指揮官: 精神の要
+  vanguard:      { body: 0.85, mind: 0.60 },  // 王室ヴァンガード: 先陣の消耗を抑える
+  high_mage:     { body: 0.30, mind: 0.65 },  // 宮廷大魔導士: 格上に強いが脆い
+  ranger:        { body: 0.60, mind: 0.60 },  // 精鋭レンジャー: 罠の見破り
+  cleric:        { body: 0.45, mind: 0.80 },  // 王室聖職者: 毒耐性と癒し
+  shield_bearer: { body: 0.95, mind: 0.55 },  // 重装盾兵: 戦闘の肩代わり
+  rogue:         { body: 0.55, mind: 0.50 },  // 密偵アサシン: 進路の嗅ぎ分け
+  spearman:      { body: 0.70, mind: 0.55 },  // 王室槍兵: 中衛の制圧
+  alchemist:     { body: 0.50, mind: 0.60 }   // 王室戦闘錬金術師: 耐性付与
+};
+var STATUS_JA = { active: "健在", wounded: "重傷", broken: "神経衰弱", fled: "逃走", betrayed: "裏切り" };
+function memberName(id) {
+  for (var i = 0; i < HERO_ROSTER.length; i++) if (HERO_ROSTER[i].id === id) return HERO_ROSTER[i].name;
+  return id;
+}
+function freshParty() {
+  return HERO_ROSTER.map(function (h) { return { id: h.id, status: "active", body: 0, mind: 0 }; });
+}
+function getParty(state) {
+  if (!state.party) state.party = freshParty();   // v1.3.0以前のセーブには無いので遅延生成
+  return state.party;
+}
+function getDefenders(state) {
+  if (!state.defenders) state.defenders = {};     // 裏切りで残った守り手 roomId -> memberId
+  return state.defenders;
+}
+function isFunc(party, id) {
+  for (var i = 0; i < party.length; i++) if (party[i].id === id) return party[i].status === "active";
+  return false;
+}
+function downedCount(party) {
+  return party.filter(function (m) { return m.status !== "active"; }).length;
+}
 
 /* ---------- 正本由来の定数 ---------- */
 var TRAP_CATALOG = { dart_wall: 0.45, floor_spikes: 0.65, pitfall_spikes: 0.8, frost_rune: 0.88 };
@@ -207,8 +253,28 @@ var BALANCE = {
      収めるため、エンドレスでのみ学習の増分と魔素の薄れを緩やかにする。要約の上限は
      回とともに上がり続けるので、知識は単調に深まり、いずれ必ず突破される。
      通常ステージの学習速度・減衰は従来どおり（12条件は不変）。 */
-  endlessTrapKnowPace: 0.05,  // エンドレスで罠知識が1波に深まる量（通常は1）
-  endlessFeedDecay: 0.004     // エンドレスで波の合間に薄れる魔素（通常は feedDecayPerWave 0.05）
+  endlessTrapKnowPace: 0.045,  // エンドレスで罠知識が1波に深まる量（通常は1）
+  endlessFeedDecay: 0.001,    // エンドレスで波の合間に薄れる魔素（通常は feedDecayPerWave 0.05）
+  /* 役割と状態異常（v1.4.0）: 隊員が健在な間のみ効く軽減率と、隊員ごとの蓄積。
+     数値は test/verify.mjs の全条件（12条件＋エンドレス）が維持できる範囲で調整したもの。
+     詳細は BUILD-NOTES の v1.4.0 記録を参照。 */
+  roleTrapCut: 0.15,          // 精鋭レンジャー健在: 罠ダメージ −15%
+  rolePoisonCut: 0.18,        // 王室聖職者健在: 毒ダメージ −18%
+  rolePoisonCutAlch: 0.10,    // 王室戦闘錬金術師健在: 毒ダメージ −10%（聖職者と重なる）
+  roleHeal: 0.002,            // 王室聖職者健在: 入室ごとに体力 +0.002（聖職者の力による回復。魔素による回復ではない）
+  roleBattleCutShield: 0.12,  // 重装盾兵健在: 戦闘ダメージ −12%
+  roleBattleCutSpear: 0.05,   // 王室槍兵健在: 戦闘ダメージ −5%
+  roleBattleCutMage: 0.30,    // 宮廷大魔導士健在: 段階3・召喚個体との戦闘ダメージ −30%
+  roleBaseCutVanguard: 0.5,   // 王室ヴァンガード健在: 基礎消耗 −50%
+  mageFragility: 1.4,         // 宮廷大魔導士は罠と毒に脆い（身体・精神の蓄積 ×1.4）
+  downedBattlePenalty: 0.13,  // 戦力ダウンした隊員1名ごとに戦闘ダメージ +13%（実効戦力の低下）
+  guardianPower: 0.018,       // 裏切った隊員が守り手として残る部屋の戦闘力上乗せ（係数適用前）
+  stressBodyK: 2.45,          // 身体の蓄積: （罠＋戦闘の実効ダメージ）×これ×（1.3−身体の強さ）。レベル係数は掛けない
+  stressMindPoisonK: 2.15,     // 精神の蓄積: 毒ダメージ×これ。レベル係数は掛けない
+  stressMindDangerK: 0.09,    // 精神の蓄積: 部屋の危険度×これ
+  stressShock: 0.12,          // 仲間が戦力ダウンした時の動揺（同室で発生、残りの隊員へ）
+  stressBrokenPerRoom: 0.08,  // 神経衰弱した隊員の精神は部屋ごとにさらに削れる（逃走の圧力）
+  routeTrueScale: 2.0         // 密偵アサシン健在時、進路評価へ実ダメージ見積もりを混ぜる倍率
 };
 /* 魔物の戦闘力（入室ダメージ）と危険度（表示・推論用 0..1） */
 var MONSTER_POWER = {
@@ -336,6 +402,7 @@ function freshKnowledge(rooms) {
   return {
     trapKnow: { dart_wall: 0, floor_spikes: 0, pitfall_spikes: 0, frost_rune: 0 },
     roomMemory: mem,          // 部屋ごとの危険記憶（固定長ベクトル）
+    roleLosses: {},           // どの役割を失ったかの累計（v1.4.0、memberId -> 回数、最大9件で固定長）
     observations: []          // 直近の明細（上限 OBS_CAP、古いものから落とす）
   };
 }
@@ -407,7 +474,24 @@ function knowledgeSummary(state) {
       return { roomId: r.id, memory: round4(k.roomMemory[r.id] || 0),
                label: roomLabel(r) + "を危険と記憶" };
     });
-  return { traps: traps, rooms: rooms, empty: traps.length === 0 && rooms.length === 0 };
+  /* どの役割を失ったか（v1.4.0）: 波ごとの隊員の戦力ダウンを知識として持ち帰る */
+  var roleLosses = k.roleLosses || {};
+  var losses = HERO_ROSTER
+    .filter(function (h) { return (roleLosses[h.id] || 0) > 0; })
+    .map(function (h) {
+      var c = roleLosses[h.id];
+      return { memberId: h.id, name: h.name, count: c,
+               label: h.name + "を失った隊がいる" + (c > 1 ? "（" + c + "回）" : "") };
+    })
+    .sort(function (a, b) { return b.count - a.count; });
+  return { traps: traps, rooms: rooms, losses: losses,
+           empty: traps.length === 0 && rooms.length === 0 && losses.length === 0 };
+}
+/* 波で失った役割を学習の要約へ記録する（v1.4.0） */
+function recordRoleLosses(state, losses) {
+  var k = state.knowledge;
+  if (!k.roleLosses) k.roleLosses = {};   // 旧セーブには無いので遅延生成
+  losses.forEach(function (l) { k.roleLosses[l.memberId] = (k.roleLosses[l.memberId] || 0) + 1; });
 }
 
 /* ---------- 村への襲撃（v1.2.0、隊の合間の出来事） ----------
@@ -531,32 +615,94 @@ function entryDamage(state, room) {
   return round4(entryDamageParts(state, room).total * levelCoef(state.floors));
 }
 
+/* ---------- 状態異常の判定（推論AI・小型MLP、v1.4.0） ----------
+   隊員ごとに身体と精神の蓄積を入力し、重傷／神経衰弱／逃走／裏切りの
+   スコアを出す。重みは固定で、スコアが固定閾値を超えたら発生する決定的な
+   判定（乱数は使わない）。入力: [身体/2, 精神/2, 危険度, 魔素/1.2,
+   戦力ダウン割合, 指揮官不在(0/1)]。指揮官が健在だと精神系のスコアが下がる。 */
+var STATUS_WEIGHTS = {
+  hidden: [
+    [3.4, 0.0, 0.5, 0.0, 0.0, 0.0],   // 身体の限界
+    [0.0, 3.4, 0.3, 0.8, 0.0, 0.0],   // 精神の限界
+    [0.0, 0.8, 0.0, 0.0, 2.2, 1.0],   // 動揺（仲間の脱落と指揮官不在）
+    [0.0, 1.6, 0.0, 2.2, 0.0, 0.0]    // 魔素への感応
+  ],
+  bias: [-1.8, -1.9, -0.9, -1.6],
+  out: {
+    wound:  [2.8, 0.0, 0.2, 0.0],
+    brk:    [0.0, 2.8, 0.9, 0.2],
+    flee:   [0.0, 2.6, 1.1, 0.0],
+    betray: [0.0, 2.2, 0.0, 1.8]
+  },
+  outBias: { wound: -0.9, brk: -1.15, flee: -2.2, betray: -1.9 }
+};
+var STATUS_THRESH = { wound: 0.58, brk: 0.62, flee: 0.80, betray: 0.75 };
+function statusScores(member, ctx) {
+  var x = [clamp(member.body, 0, 2) / 2, clamp(member.mind, 0, 2) / 2,
+    clamp01(ctx.danger), clamp01(ctx.feed / 1.2), clamp01(ctx.downedFrac),
+    ctx.commanderAlive ? 0 : 1];
+  var h = STATUS_WEIGHTS.hidden.map(function (row, i) {
+    var sum = STATUS_WEIGHTS.bias[i];
+    row.forEach(function (w, j) { sum += w * x[j]; });
+    return Math.tanh(sum);
+  });
+  var o = STATUS_WEIGHTS.out, b = STATUS_WEIGHTS.outBias;
+  var lin = function (key) { return b[key] + o[key].reduce(function (acc, w, j) { return acc + w * h[j]; }, 0); };
+  return { wound: sigmoid(lin("wound")), brk: sigmoid(lin("brk")),
+           flee: sigmoid(lin("flee")), betray: sigmoid(lin("betray")) };
+}
+
+/* ---------- 役割を反映した実効ダメージ（v1.4.0） ----------
+   entryDamageParts（素の内訳）に、その時点の隊員構成を反映する。
+   健在な隊員の機能だけが効き、戦力ダウンした隊員が増えるほど戦闘は不利になる。
+   裏切った隊員が守り手に残る部屋は、戦闘力が上乗せされる。 */
+function partyDamageParts(state, room, party) {
+  var raw = entryDamageParts(state, room);
+  var trap = raw.trap * (isFunc(party, "ranger") ? 1 - BALANCE.roleTrapCut : 1);
+  var poison = raw.poison * (isFunc(party, "cleric") ? 1 - BALANCE.rolePoisonCut : 1)
+    * (isFunc(party, "alchemist") ? 1 - BALANCE.rolePoisonCutAlch : 1);
+  var battle = raw.battle;
+  if (isFunc(party, "shield_bearer")) battle *= 1 - BALANCE.roleBattleCutShield;
+  if (isFunc(party, "spearman")) battle *= 1 - BALANCE.roleBattleCutSpear;
+  if (isFunc(party, "high_mage") && (room.summoned || room.stage >= 3)) battle *= 1 - BALANCE.roleBattleCutMage;
+  battle *= 1 + BALANCE.downedBattlePenalty * downedCount(party);
+  var defs = state.defenders || {};
+  if (defs[room.id]) battle += BALANCE.guardianPower;
+  var base = raw.base * (isFunc(party, "vanguard") ? 1 - BALANCE.roleBaseCutVanguard : 1);
+  var heal = isFunc(party, "cleric") ? BALANCE.roleHeal : 0;
+  return { base: round4(base), poison: round4(poison), trap: round4(trap),
+           battle: round4(battle), heal: heal,
+           total: round4(base + poison + trap + battle) };
+}
+
 /* ---------- 進路選択（推論＋知識） ----------
    各階で候補部屋を推論の想定消耗＋危険記憶で評価し、最小の部屋を選ぶ。
    天空の眼の表示（突破確率・予想進路）と同じ計算を使う。 */
-function routeScore(state, room, stamina) {
+function routeScore(state, room, stamina, party) {
   var inf = inferNode(state, room, stamina);
   var mem = clamp01(state.knowledge.roomMemory[room.id] || 0);
-  return inf.drain + 0.5 * mem;
+  var score = inf.drain + 0.5 * mem;
+  /* 密偵アサシンが健在な間は、実ダメージの見積もりが進路評価に混ざり、
+     危険の見積もりが正確になる（罠と毒の見落としが減る） */
+  if (party && isFunc(party, "rogue")) {
+    var trueDmg = partyDamageParts(state, room, party).total * levelCoef(state.floors);
+    score = 0.5 * score + 0.5 * trueDmg * BALANCE.routeTrueScale;
+  }
+  return score;
 }
-function chooseRoomOnFloor(state, floor, stamina) {
+function chooseRoomOnFloor(state, floor, stamina, party) {
   var cands = roomsOnFloor(state, floor);
-  var best = cands[0], bestScore = routeScore(state, best, stamina);
+  var best = cands[0], bestScore = routeScore(state, best, stamina, party);
   for (var i = 1; i < cands.length; i++) {
-    var sc = routeScore(state, cands[i], stamina);
+    var sc = routeScore(state, cands[i], stamina, party);
     if (sc < bestScore - 1e-12) { best = cands[i]; bestScore = sc; }
   }
   return best;
 }
+/* 予想進路は、実進軍と同じシミュレーション（新しい隊員構成）で出す。
+   表示と実際の進軍が一致するのはこの共有のため。 */
 function predictRoute(state) {
-  var route = [], stamina = 1.0;
-  for (var f = 1; f <= state.floors; f++) {
-    var room = chooseRoomOnFloor(state, f, stamina);
-    route.push(room.id);
-    stamina = clamp01(stamina - entryDamage(state, room));
-    if (stamina <= 0) break;
-  }
-  return route;
+  return simulateMarch(state, freshParty()).steps.map(function (s) { return s.roomId; });
 }
 
 /* ---------- ゲーム状態 ---------- */
@@ -576,6 +722,8 @@ function createGame(levelIdx) {
     endless: false,           // エンドレスモード突入済みか（v1.3.0）
     endlessRepelled: 0,       // エンドレスで退けた隊の累計（タイトル表示・学習深化の駆動）
     heroStamina: 1.0, heroRoomId: null,
+    party: freshParty(),      // 現在の隊の隊員と状態（v1.4.0。波ごとに新しい隊になる）
+    defenders: {},            // 裏切った隊員が守り手として残る部屋（v1.4.0）roomId -> memberId
     knowledge: freshKnowledge(rooms),
     decorCells: {},           // マス単位の飾り（v1.1.0、数値不変）"階:列:行" -> decorId
     phase: "prep",            // prep | marching | cleared | gameover | allclear
@@ -705,37 +853,136 @@ function setDecorCell(state, floor, cx, cy, decorId) {
 
 /* ---------- 進軍フェーズ（手番が進むのはここだけ） ----------
    勇者隊は階ごとに推論＋知識で進路を選び、入室ダメージを受ける。
-   体力が尽きれば退けたことになり、コア部屋を生きて抜ければコア破壊。 */
-function marchWave(state) {
-  if (state.phase !== "prep") return null;
+   体力が尽きれば退けたことになり、コア部屋を生きて抜ければコア破壊。
+   v1.4.0: 進軍の本体は simulateMarch に切り出し、予想進路（predictRoute）と
+   同じ計算を共有する。隊員は入室ごとに身体と精神を削られ、推論MLPの判定で
+   重傷／神経衰弱／逃走／裏切りが発生する。シミュレーションは state を
+   変更しない（渡された隊員配列だけが変化する）。 */
+/* 入室後の隊員の蓄積と状態判定。発生した出来事の列を返す */
+function resolveMemberStatus(state, room, party, eff, coef, simGuardians) {
+  var danger = dangerOf(room);
+  party.forEach(function (m) {
+    var tr = MEMBER_TRAITS[m.id];
+    if (m.status === "active") {
+      var frag = m.id === "high_mage" ? BALANCE.mageFragility : 1;
+      /* 蓄積はレベル係数に引きずられない実効内訳ベース。部屋数が多い深い
+         ダンジョンほど隊員が脱落していく勾配にする（係数つきだと初級で
+         全員が崩れ、超上級では誰も崩れなかった） */
+      m.body = round4(m.body + (eff.trap + eff.battle) * BALANCE.stressBodyK * (1.3 - tr.body) * frag);
+      m.mind = round4(m.mind + (eff.poison * BALANCE.stressMindPoisonK + danger * BALANCE.stressMindDangerK) * (1.35 - tr.mind) * frag);
+    } else if (m.status === "broken") {
+      m.mind = round4(m.mind + BALANCE.stressBrokenPerRoom);
+    }
+  });
+  var events = [];
+  var ctx = function () {
+    return { danger: danger, feed: room.feed, downedFrac: downedCount(party) / 8,
+             commanderAlive: isFunc(party, "commander") };
+  };
+  // 神経衰弱した隊員は、後の部屋で逃走しうる
+  party.forEach(function (m) {
+    if (m.status !== "broken") return;
+    if (statusScores(m, ctx()).flee > STATUS_THRESH.flee) {
+      m.status = "fled";
+      events.push({ memberId: m.id, status: "fled",
+        line: memberName(m.id) + " は心が折れ、隊を捨てて逃げ出した。" });
+    }
+  });
+  party.forEach(function (m) {
+    if (m.status !== "active") return;
+    var sc = statusScores(m, ctx());
+    if (sc.brk > STATUS_THRESH.brk) {
+      /* 裏切りは、魔素の濃い部屋（結晶段階3）で精神が崩れた時にのみ稀に発生する。
+         その部屋に守り手がまだいない場合に限る */
+      var defs = state.defenders || {};
+      if (room.feed >= BALANCE.summonFeedAt && !defs[room.id] && !simGuardians[room.id] &&
+          sc.betray > STATUS_THRESH.betray) {
+        m.status = "betrayed";
+        simGuardians[room.id] = m.id;
+        events.push({ memberId: m.id, status: "betrayed",
+          line: memberName(m.id) + " は魔素に心を奪われ、ダンジョンへ寝返った。" + roomLabel(room) + " の守り手となった。" });
+      } else {
+        m.status = "broken";
+        events.push({ memberId: m.id, status: "broken",
+          line: memberName(m.id) + " は神経衰弱で戦列を離れた。" });
+      }
+      return;
+    }
+    if (sc.wound > STATUS_THRESH.wound) {
+      m.status = "wounded";
+      events.push({ memberId: m.id, status: "wounded",
+        line: memberName(m.id) + " は重傷を負い、戦列を離れた。" });
+    }
+  });
+  // 仲間の脱落は、残った隊員の精神を揺らす（この部屋の判定には影響しない）
+  if (events.length) {
+    party.forEach(function (m) {
+      if (m.status === "active") {
+        m.mind = round4(m.mind + BALANCE.stressShock * events.length * (1.35 - MEMBER_TRAITS[m.id].mind));
+      }
+    });
+  }
+  return events;
+}
+function simulateMarch(state, party) {
   var coef = levelCoef(state.floors);
   var stamina = 1.0;
-  var steps = [], obs = [];
-  log(state, "― 第" + state.partyNo + "隊が侵入してきた（体力 1.00）。");
+  var steps = [], obs = [], losses = [], betrayals = [];
+  var simGuardians = {};
   var outcome = null;
   for (var f = 1; f <= state.floors; f++) {
-    var room = chooseRoomOnFloor(state, f, stamina);
-    var parts = entryDamageParts(state, room);
-    var dmg = round4(parts.total * coef);
+    var room = chooseRoomOnFloor(state, f, stamina, party);
+    var eff = partyDamageParts(state, room, party);
+    var dmg = round4(eff.total * coef);
     stamina = round4(stamina - dmg);
+    var heal = 0;
+    if (stamina > 0 && eff.heal > 0) {
+      heal = round4(Math.min(eff.heal, 1 - stamina));
+      stamina = round4(stamina + heal);
+    }
     var lines = [];
     lines.push("勇者隊が " + roomLabel(room) + " に突入。");
-    if (parts.poison > 0) lines.push("魔素の毒（魔素 " + fmt(room.feed) + (room.feed >= BALANCE.densePoisonAt ? "・濃い毒" : "") + "）：体力 -" + fmt(round4(parts.poison * coef)));
+    if (eff.poison > 0) lines.push("魔素の毒（魔素 " + fmt(room.feed) + (room.feed >= BALANCE.densePoisonAt ? "・濃い毒" : "") + "）：体力 -" + fmt(round4(eff.poison * coef)));
     if (room.trap) {
       var know = state.knowledge.trapKnow[room.trap] || 0;
-      lines.push("罠 " + TRAP_JA[room.trap] + " 発動" + (know > 0 ? "（学習で手口を見切られ、効きが鈍い）" : "") + "：体力 -" + fmt(round4(parts.trap * coef)));
+      lines.push("罠 " + TRAP_JA[room.trap] + " 発動" + (know > 0 ? "（学習で手口を見切られ、効きが鈍い）" : "") + "：体力 -" + fmt(round4(eff.trap * coef)));
     }
-    lines.push(monsterNameOf(room) + " と戦闘：体力 -" + fmt(round4(parts.battle * coef)));
-    lines.push("消耗 -" + fmt(round4(parts.base * coef)) + "／残り体力 " + fmt(Math.max(0, stamina)));
-    lines.forEach(function (l) { log(state, l); });
-    steps.push({ roomId: room.id, floor: f, parts: parts, damage: dmg, staminaAfter: stamina, lines: lines });
+    lines.push(monsterNameOf(room) + " と戦闘：体力 -" + fmt(round4(eff.battle * coef)));
+    if (heal > 0) lines.push("王室聖職者の癒し：体力 +" + fmt(heal) + "（聖職者の力による回復）");
+    lines.push("消耗 -" + fmt(round4(eff.base * coef)) + "／残り体力 " + fmt(Math.max(0, stamina)));
+    var events = resolveMemberStatus(state, room, party, eff, coef, simGuardians);
+    events.forEach(function (ev) {
+      lines.push(ev.line);
+      losses.push({ memberId: ev.memberId, status: ev.status, roomId: room.id });
+      if (ev.status === "betrayed") betrayals.push({ memberId: ev.memberId, roomId: room.id });
+    });
+    steps.push({ roomId: room.id, floor: f, parts: eff, damage: dmg, heal: heal,
+      staminaAfter: stamina, lines: lines, events: events,
+      members: party.map(function (m) { return { id: m.id, status: m.status }; }) });
     obs.push({ roomId: room.id, trap: room.trap, feed: room.feed, damage: dmg, party: state.partyNo });
-    state.heroRoomId = room.id;
     if (stamina <= 0) { outcome = "repelled"; break; }
     if (room.isCore) { outcome = "coreDestroyed"; break; }
   }
-  state.heroStamina = Math.max(0, stamina);
-  summarizeKnowledge(state, obs);
+  return { outcome: outcome, steps: steps, staminaAfter: stamina, obs: obs, losses: losses, betrayals: betrayals };
+}
+function marchWave(state) {
+  if (state.phase !== "prep") return null;
+  var party = freshParty();
+  state.party = party;
+  var sim = simulateMarch(state, party);
+  var outcome = sim.outcome;
+  log(state, "― 第" + state.partyNo + "隊が侵入してきた（体力 1.00）。");
+  sim.steps.forEach(function (step) {
+    step.lines.forEach(function (l) { log(state, l); });
+    state.heroRoomId = step.roomId;
+  });
+  state.heroStamina = Math.max(0, sim.staminaAfter);
+  /* 裏切った隊員は、その部屋の守り手としてダンジョン側に残る（以後の隊にも残る）。
+     予測シミュレーションでは state を変えず、実進軍のここでのみ反映する */
+  var defs = getDefenders(state);
+  sim.betrayals.forEach(function (b) { if (!defs[b.roomId]) defs[b.roomId] = b.memberId; });
+  recordRoleLosses(state, sim.losses);
+  summarizeKnowledge(state, sim.obs);
   if (outcome === "repelled") {
     state.partiesRepelled += 1;
     if (state.endless) {
@@ -761,7 +1008,8 @@ function marchWave(state) {
     var ks = knowledgeSummary(state);
     if (!ks.empty) {
       var kLines = ks.traps.map(function (t) { return t.label; })
-        .concat(ks.rooms.map(function (r) { return r.label; }));
+        .concat(ks.rooms.map(function (r) { return r.label; }))
+        .concat(ks.losses.map(function (l) { return l.label; }));
       log(state, "人間側の知識: " + kLines.join("／"));
     }
     if (!state.endless && state.partiesRepelled >= BALANCE.partiesToClear) {
@@ -781,7 +1029,7 @@ function marchWave(state) {
     log(state, "コアが破壊された。魔素の発生が止まり、ダンジョンは普通の洞窟に戻って崩落していく。");
   }
   state.undoStack = [];
-  return { outcome: outcome, steps: steps, staminaAfter: stamina };
+  return { outcome: outcome, steps: sim.steps, staminaAfter: sim.staminaAfter, memberEvents: sim.losses };
 }
 function nextStage(state) {
   if (state.phase !== "cleared") return null;
@@ -837,8 +1085,8 @@ function serialize(state) {
   return s;
 }
 function isValidSave(s) {
-  // v1.3.0 は v1.0.0／v1.1.0／v1.1.1／v1.2.0 のセーブを引き継ぐ（エンドレス関連の項目は未保存なら未突入として扱う）。旧 v1 形式は引き継がない。
-  return !!s && s.appId === "feed_the_dark" && (s.version === VERSION || s.version === "1.2.0" || s.version === "1.1.1" || s.version === "1.1.0" || s.version === "1.0.0") &&
+  // v1.4.0 は v1.0.0〜v1.3.0 のセーブを引き継ぐ（隊員・守り手・役割喪失の項目は未保存なら遅延生成で補う）。旧 v1 形式は引き継がない。
+  return !!s && s.appId === "feed_the_dark" && (s.version === VERSION || s.version === "1.3.0" || s.version === "1.2.0" || s.version === "1.1.1" || s.version === "1.1.0" || s.version === "1.0.0") &&
     Array.isArray(s.rooms) && typeof s.levelIdx === "number" && !!LEVELS[s.levelIdx] &&
     !!s.knowledge && typeof s.stock === "number";
 }
@@ -862,6 +1110,11 @@ var api = {
   inferNode: inferNode, inferParty: inferParty, threatGrade: threatGrade,
   knowledgeFactor: knowledgeFactor, knowledgeSummary: knowledgeSummary,
   raidIncome: raidIncome, raidAlert: raidAlert, depthAlerts: depthAlerts,
+  MEMBER_TRAITS: MEMBER_TRAITS, STATUS_JA: STATUS_JA, STATUS_THRESH: STATUS_THRESH,
+  freshParty: freshParty, getParty: getParty, getDefenders: getDefenders,
+  isFunc: isFunc, downedCount: downedCount, memberName: memberName,
+  partyDamageParts: partyDamageParts, statusScores: statusScores,
+  simulateMarch: simulateMarch, recordRoleLosses: recordRoleLosses,
   outcomeLabel: outcomeLabel, outcomeDetail: outcomeDetail,
   serialize: serialize, isValidSave: isValidSave, deepClone: deepClone
 };

@@ -145,9 +145,26 @@
     color: #ffd98a; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
   .ktag.room { background: rgba(13,20,27,.95); border-color: #6d3f3a; color: #f0b8ae; }
   #knowledgeEmpty { font-size: 12px; color: #b9c8c0; padding: 4px 14px 2px; }
-  #partyFaces { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; padding: 6px 12px 0; }
+  #partyFaces, .memberGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 6px 12px 0; }
   .face { aspect-ratio: 118 / 186; border-radius: 4px; background-image: url("assets/party.png");
     background-size: 1009% auto; background-repeat: no-repeat; }
+  /* 隊員カード（役割と状態、v1.4.0） */
+  .member { display: flex; gap: 6px; align-items: center; min-width: 0; background: #101820;
+    border: 1px solid #2c4638; border-radius: 8px; padding: 4px 5px; }
+  .member .face { width: 25px; flex: none; }
+  .member .minfo { min-width: 0; flex: 1; }
+  .member .mname { font-size: 11px; font-weight: 700; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .member .mrole { font-size: 9.5px; color: #b9c8c0; line-height: 1.35; }
+  .member .mstatus { font-size: 9.5px; font-weight: 800; line-height: 1.3; white-space: nowrap; }
+  .member.down { border-color: #6d3f3a; background: #17131a; }
+  .st-active { color: #57c785; } .st-wounded { color: #d05a4d; } .st-broken { color: #c39bd8; }
+  .st-fled { color: #9aa7ad; } .st-betrayed { color: #ffd98a; }
+  /* 裏切った隊員が守り手として部屋に立つ姿（v1.4.0） */
+  .guardWrap { text-align: center; }
+  .guardWrap .face { width: 24px; margin: 0 auto; border: 1px solid #ffd98a; border-radius: 4px; }
+  .guardTag { display: block; margin-top: 1px; font-size: 8.5px; font-weight: 800; color: #ffd98a;
+    background: rgba(64,44,16,.92); border-radius: 4px; padding: 0 3px; white-space: nowrap; }
+  .ktag.loss { background: rgba(24,32,44,.95); border-color: #3f5a6d; color: #a8c8e0; }
   /* 結果画面 */
   #resultScreen { display: none; position: absolute; inset: 0; z-index: 15; flex-direction: column; align-items: center;
     background: #0b0f14; padding: calc(8dvh + env(safe-area-inset-top)) 24px 0; overflow-y: auto; }
@@ -230,7 +247,7 @@
       <button class="btn" id="wipeCancelBtn">やめる</button>
     </div>
   </div>
-  <div class="ver">v1.3.0</div>
+  <div class="ver">v1.4.0</div>
 </div>
 
 <script src="nono-sfx.js"></script>
@@ -410,6 +427,11 @@ function roomObjects(room, ax, ay, scale, opts) {
   } else if (opts.showSlot) {
     html += '<div class="emptySlot" style="left:' + ax + '%;top:' + (ay + 13) + '%;width:' + Math.round(u * 0.85) + 'px;height:' + Math.round(u * 0.85) + 'px"></div>';
   }
+  if (opts.guardian !== undefined && opts.guardian >= 0) {
+    html += '<div class="obj front" style="left:' + (ax + 17) + '%;top:' + (ay - 2) + '%"><div class="guardWrap">' +
+      '<div class="face" style="background-position:' + facePos(opts.guardian) + '"></div>' +
+      '<span class="guardTag">寝返り</span></div></div>';
+  }
   if (opts.hero) {
     html += '<div class="obj heroObj" data-hero="1" style="left:' + (ax - 16) + '%;top:' + (ay + 12) + '%">' + heroSpr(Math.round(u * 0.85)) + '</div>';
   }
@@ -437,10 +459,12 @@ function renderOverview() {
     const rooms = E.roomsOnFloor(state, f);
     const anchors = roomAnchors(rooms);
     let objs = "";
+    const defsOv = E.getDefenders(state);
     rooms.forEach((room, i) => {
       objs += roomObjects(room, anchors[i].x, anchors[i].y, u, {
         route: route.has(room.id), selected: room.id === selectedRoomId,
-        hero: marching && state.heroRoomId === room.id
+        hero: marching && state.heroRoomId === room.id,
+        guardian: defsOv[room.id] ? E.HERO_ROSTER.findIndex((h) => h.id === defsOv[room.id]) : -1
       });
     });
     const pills = rooms.map((room) => {
@@ -584,10 +608,12 @@ function renderFloor(floor) {
   const anchors = roomAnchors(rooms);
   const geom = { w: w, h: h, t: t };
   let objs = "";
+  const defsFl = E.getDefenders(state);
   rooms.forEach((room, i) => {
     objs += roomObjects(room, anchors[i].x, anchors[i].y, u, {
       route: route.has(room.id), selected: room.id === selectedRoomId, showSlot: true,
-      hero: marching && state.heroRoomId === room.id
+      hero: marching && state.heroRoomId === room.id,
+      guardian: defsFl[room.id] ? E.HERO_ROSTER.findIndex((h) => h.id === defsFl[room.id]) : -1
     });
   });
   objs += decorCellObjects(floor, geom, u);
@@ -736,9 +762,21 @@ function renderInfo() {
     "階の床板をタップすると、その階の設計マップが開きます。部屋の札をタップすると詳細と推論が出ます。</div>" +
     '<div class="infer">勇者隊の推定戦力：脅威度「' + E.threatGrade(pi.threat) + "」（突破力 " + pct(pi.breakthrough) + "）</div>";
 }
+/* 隊員カード: 肖像・名前・役割・状態（v1.4.0）。状態は直近の隊の結果が残る */
+function memberCardsHTML() {
+  const party = E.getParty(state);
+  return E.HERO_ROSTER.map((h, i) => {
+    const m = party.find((x) => x.id === h.id) || { status: "active" };
+    const st = E.STATUS_JA[m.status] || m.status;
+    return '<div class="member' + (m.status !== "active" ? " down" : "") + '">' +
+      '<div class="face" style="background-position:' + facePos(i) + '"></div>' +
+      '<div class="minfo"><div class="mname">' + h.name + '</div>' +
+      '<div class="mrole">' + h.role + '</div>' +
+      '<div class="mstatus st-' + m.status + '">' + st + "</div></div></div>";
+  }).join("");
+}
 function renderParty() {
-  $("partyFaces").innerHTML = E.HERO_ROSTER.map((h, i) =>
-    '<div class="face" style="background-position:' + facePos(i) + '" title="' + h.name + '"></div>').join("");
+  $("partyFaces").innerHTML = memberCardsHTML();
   const pi = E.inferParty(state);
   $("partyInfer").textContent = "天空の眼の推論 ― 勇者隊の推定戦力：脅威度「" + E.threatGrade(pi.threat) +
     "」（突破力 " + pct(pi.breakthrough) + "）。体力は毎隊 1.00 で変わらないが、知識で進路も罠の効きも変わる。";
@@ -748,7 +786,8 @@ function renderParty() {
 function renderKnowledge() {
   const ks = E.knowledgeSummary(state);
   const tags = ks.traps.map((t) => '<span class="ktag">' + t.label + "</span>").join("") +
-    ks.rooms.map((r) => '<span class="ktag room">' + r.label + "</span>").join("");
+    ks.rooms.map((r) => '<span class="ktag room">' + r.label + "</span>").join("") +
+    (ks.losses || []).map((l) => '<span class="ktag loss">' + l.label + "</span>").join("");
   $("knowledgeList").innerHTML = tags;
   $("knowledgeEmpty").style.display = ks.empty ? "block" : "none";
 }
@@ -958,12 +997,8 @@ function showResult() {
   $("resultScreen").style.display = "flex";
   $("resultTitle").textContent = E.outcomeLabel(state);
   $("resultDetail").textContent = E.outcomeDetail(state);
-  $("resultParty").innerHTML = '<div class="secHead" style="padding-left:0">勇者隊（9名）</div>' +
-    '<div id="partyFaces" style="padding:6px 0 0">' +
-    E.HERO_ROSTER.map((h, i) => '<div class="face" style="background-position:' + facePos(i) + '" title="' + h.name + '"></div>').join("") +
-    "</div>" +
-    '<div style="font-size:12px;color:#b9c8c0;line-height:1.7;padding-top:4px">' +
-    E.HERO_ROSTER.map((h) => h.name).join("／") + "</div>";
+  $("resultParty").innerHTML = '<div class="secHead" style="padding-left:0">勇者隊（9名）― この隊の結末</div>' +
+    '<div class="memberGrid" style="padding:6px 0 0">' + memberCardsHTML() + "</div>";
   const btns = [];
   if (state.phase === "cleared") btns.push({ id: "nextStageBtn", label: "次のステージへ（" + E.LEVELS[state.levelIdx + 1].name + "）" });
   if (state.phase === "gameover") btns.push({ id: "retryBtn", label: state.endless ? "超上級をやり直す" : "このステージをやり直す" });
