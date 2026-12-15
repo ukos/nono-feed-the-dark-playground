@@ -1,4 +1,8 @@
-/* FEED THE DARK ― No Hero Leaves: engine.js (v1.2.0)
+/* FEED THE DARK ― No Hero Leaves: engine.js (v1.3.0)
+v1.3.0 追加（2026-12-15 ユーザー決定）: エンドレスモード。最終ステージ（超上級）を
+クリアした後は、同じダンジョンでゴールなく勇者隊と相対し続ける（終わりはコア破壊のみ）。
+エンドレスでは学習の要約が退けた回数とともに緩やかに深まり続ける（罠知識の上限上昇と
+部屋記憶の効きの強化。明細は増やさず固定長のまま）。通常ステージの学習上限・12条件は不変。
 v1.2.0 追加（2026-12-15 ユーザー決定）: (1) 勇者隊の学習の可視化
 （knowledgeSummary: 学習データの読み出し専用要約、仕組み自体は不変）。
 (2) 村への襲撃（隊の合間の出来事）: 退けた後に襲撃の成果として魔素ストック収入。
@@ -34,7 +38,7 @@ NONO GAMES 共通コア socialCore.js は使わない（企画ブリーフ PREMI
 
 var SAVE_KEY = "feed_the_dark_save_v2";       // 新形式へ切り替え（旧 v1 は破棄）
 var OLD_SAVE_KEY = "feed_the_dark_save_v1";
-var VERSION = "1.2.0";
+var VERSION = "1.3.0";
 
 function deepClone(o) { return JSON.parse(JSON.stringify(o)); }
 function round4(v) { return Number(Number(v).toFixed(4)); }
@@ -184,7 +188,27 @@ var BALANCE = {
      村の生き残りの報告で人間側が警戒し、最も育った部屋の危険記憶が raidAlertMemory だけ濃くなる。
      学習の仕組み自体は変えず、roomMemory への小さな加筆1点のみで表す。 */
   raidAlertAt: 3,
-  raidAlertMemory: 0.15
+  raidAlertMemory: 0.15,
+  /* エンドレスモード（v1.3.0）: 最終ステージをクリアした後、ゴールなく相対し続ける。
+     学習の要約は退けた回数（endlessRepelled）とともに緩やかに深まる:
+       - 罠知識の上限: 通常 TRAP_KNOW_CAP（3）。エンドレスでは endlessTrapCapEvery 隊ごとに +1、
+         endlessTrapCapMax まで。罠ダメージの軽減率は trapFactorFloor を床とする。
+       - 部屋の危険記憶: 要約時の取り込みが endlessMemGainPer ずつ強くなり（上限 endlessMemGainMax）、
+         通らなかった部屋の忘却が endlessMemDecayPer ずつ弱くなる（上限 endlessMemDecayMax）。
+     いずれも明細（observations）を増やさない、要約の数値だけが育つ形。体力は毎隊1.0で不変。 */
+  endlessTrapCapEvery: 4,
+  endlessTrapCapMax: 8,
+  endlessMemGainPer: 0.015,
+  endlessMemGainMax: 0.30,
+  endlessMemDecayPer: 0.005,
+  endlessMemDecayMax: 0.09,
+  trapFactorFloor: 0.05,
+  /* エンドレスのペーシング（v1.3.0 のバランス調整）: 固定配置が20〜40隊で突破される窓に
+     収めるため、エンドレスでのみ学習の増分と魔素の薄れを緩やかにする。要約の上限は
+     回とともに上がり続けるので、知識は単調に深まり、いずれ必ず突破される。
+     通常ステージの学習速度・減衰は従来どおり（12条件は不変）。 */
+  endlessTrapKnowPace: 0.05,  // エンドレスで罠知識が1波に深まる量（通常は1）
+  endlessFeedDecay: 0.004     // エンドレスで波の合間に薄れる魔素（通常は feedDecayPerWave 0.05）
 };
 /* 魔物の戦闘力（入室ダメージ）と危険度（表示・推論用 0..1） */
 var MONSTER_POWER = {
@@ -315,30 +339,45 @@ function freshKnowledge(rooms) {
     observations: []          // 直近の明細（上限 OBS_CAP、古いものから落とす）
   };
 }
+/* エンドレスで退けた累計（通常ステージでは常に0。要約の深化はこの数だけが駆動する） */
+function endlessCount(state) { return state.endless ? (state.endlessRepelled || 0) : 0; }
+/* 罠知識の要約上限: 通常は TRAP_KNOW_CAP で頭打ち。エンドレスでは回とともに緩やかに上がる */
+function trapKnowCap(state) {
+  if (!state.endless) return TRAP_KNOW_CAP;
+  return Math.min(BALANCE.endlessTrapCapMax,
+    TRAP_KNOW_CAP + Math.floor(endlessCount(state) / BALANCE.endlessTrapCapEvery));
+}
 function knowledgeFactor(state, room) {
   var k = state.knowledge;
-  var trapPart = room.trap ? (k.trapKnow[room.trap] || 0) / TRAP_KNOW_CAP : 0;
+  var trapPart = room.trap ? (k.trapKnow[room.trap] || 0) / trapKnowCap(state) : 0;
   var memPart = clamp01(k.roomMemory[room.id] || 0);
   return clamp01(0.5 * trapPart + 0.5 * memPart);
 }
-/* 波の終わりに観測を要約へ畳む（定期サマリー） */
+/* 波の終わりに観測を要約へ畳む（定期サマリー）
+   エンドレスでは、退けた回数に応じて取り込みが強く・忘却が弱くなる（要約の深化）。
+   通常ステージでは深化量が0で、従来と完全に同じ計算になる。 */
 function summarizeKnowledge(state, waveObs) {
   var k = state.knowledge;
+  var n = endlessCount(state);
+  var memGain = 0.65 + Math.min(BALANCE.endlessMemGainMax, BALANCE.endlessMemGainPer * n);
+  var memDecay = 0.9 + Math.min(BALANCE.endlessMemDecayMax, BALANCE.endlessMemDecayPer * n);
+  var cap = trapKnowCap(state);
   var trapsSeen = {};
   waveObs.forEach(function (o) {
     if (o.trap) trapsSeen[o.trap] = 1;
     var old = k.roomMemory[o.roomId] || 0;
-    k.roomMemory[o.roomId] = round4(clamp01(0.55 * old + 0.65 * clamp01(o.damage)));
+    k.roomMemory[o.roomId] = round4(clamp01(0.55 * old + memGain * clamp01(o.damage)));
     k.observations.push(o);
   });
+  var knowStep = state.endless ? BALANCE.endlessTrapKnowPace : 1;
   Object.keys(trapsSeen).forEach(function (t) {
-    k.trapKnow[t] = Math.min(TRAP_KNOW_CAP, (k.trapKnow[t] || 0) + 1);
+    k.trapKnow[t] = round4(Math.min(cap, (k.trapKnow[t] || 0) + knowStep));
   });
-  // 通らなかった部屋の記憶は薄れる
+  // 通らなかった部屋の記憶は薄れる（エンドレスでは薄れにくくなる）
   var visited = {};
   waveObs.forEach(function (o) { visited[o.roomId] = 1; });
   Object.keys(k.roomMemory).forEach(function (id) {
-    if (!visited[id]) k.roomMemory[id] = round4((k.roomMemory[id] || 0) * 0.9);
+    if (!visited[id]) k.roomMemory[id] = round4((k.roomMemory[id] || 0) * memDecay);
   });
   // ローテート: 明細は上限を超えた分を古い順に落とす
   while (k.observations.length > OBS_CAP) k.observations.shift();
@@ -356,7 +395,7 @@ function knowledgeSummary(state) {
     var lv = k.trapKnow[t] || 0;
     if (lv <= 0) return;
     var text = lv >= 3 ? TRAP_JA[t] + "を完全に見破っている（効きが落ちる）"
-      : lv === 2 ? TRAP_JA[t] + "を見破りつつある（効きが鈍い）"
+      : lv >= 2 ? TRAP_JA[t] + "を見破りつつある（効きが鈍い）"
       : TRAP_JA[t] + "の手口を覚え始めた";
     traps.push({ trapId: t, level: lv, label: text });
   });
@@ -475,7 +514,9 @@ function entryDamageParts(state, room) {
   var trap = 0;
   if (room.trap) {
     var know = k.trapKnow[room.trap] || 0;
-    trap = TRAP_CATALOG[room.trap] * BALANCE.trapCoef * (1 - BALANCE.learnTrapPerLevel * know);
+    // 軽減率は床つき（通常は知識最大3で 0.4 止まりのため床に触れない。エンドレスの深化専用）
+    var factor = Math.max(BALANCE.trapFactorFloor, 1 - BALANCE.learnTrapPerLevel * know);
+    trap = TRAP_CATALOG[room.trap] * BALANCE.trapCoef * factor;
   }
   var battle = powerOf(room);
   return {
@@ -532,6 +573,8 @@ function createGame(levelIdx) {
     rooms: rooms,
     stock: lv.stockInit,
     partiesRepelled: 0, partyNo: 1,
+    endless: false,           // エンドレスモード突入済みか（v1.3.0）
+    endlessRepelled: 0,       // エンドレスで退けた隊の累計（タイトル表示・学習深化の駆動）
     heroStamina: 1.0, heroRoomId: null,
     knowledge: freshKnowledge(rooms),
     decorCells: {},           // マス単位の飾り（v1.1.0、数値不変）"階:列:行" -> decorId
@@ -695,7 +738,12 @@ function marchWave(state) {
   summarizeKnowledge(state, obs);
   if (outcome === "repelled") {
     state.partiesRepelled += 1;
-    log(state, "第" + state.partyNo + "隊を退けた（" + state.partiesRepelled + "／" + BALANCE.partiesToClear + "隊）。誰一人帰さなかった。");
+    if (state.endless) {
+      state.endlessRepelled = (state.endlessRepelled || 0) + 1;
+      log(state, "第" + state.partyNo + "隊を退けた（エンドレス " + state.endlessRepelled + "隊目）。誰一人帰さなかった。彼らの知識はまた深まった。");
+    } else {
+      log(state, "第" + state.partyNo + "隊を退けた（" + state.partiesRepelled + "／" + BALANCE.partiesToClear + "隊）。誰一人帰さなかった。");
+    }
     /* 村への襲撃（隊の合間）: 成果は育ち具合から決定的に算出し、ストック収入になる。
        成果が大きければ人間側が警戒し、最も育った部屋の危険記憶が少し濃くなる。 */
     var raid = raidIncome(state);
@@ -716,7 +764,7 @@ function marchWave(state) {
         .concat(ks.rooms.map(function (r) { return r.label; }));
       log(state, "人間側の知識: " + kLines.join("／"));
     }
-    if (state.partiesRepelled >= BALANCE.partiesToClear) {
+    if (!state.endless && state.partiesRepelled >= BALANCE.partiesToClear) {
       state.phase = state.levelIdx >= LEVELS.length - 1 ? "allclear" : "cleared";
       log(state, "人間側は諦めた。このダンジョンは守り抜かれた。");
     } else {
@@ -724,7 +772,8 @@ function marchWave(state) {
       state.partyNo += 1;
       var refill = LEVELS[state.levelIdx].stockRefill;
       state.stock += refill;
-      state.rooms.forEach(function (r) { r.feed = round4(Math.max(0, r.feed - BALANCE.feedDecayPerWave)); });
+      var decay = state.endless ? BALANCE.endlessFeedDecay : BALANCE.feedDecayPerWave;
+      state.rooms.forEach(function (r) { r.feed = round4(Math.max(0, r.feed - decay)); });
       log(state, "魔素ストック +" + refill + "（補充／現在 " + state.stock + "）。魔素は少し薄れた。次の隊は、学んだ知識を持って来る。");
     }
   } else {
@@ -738,6 +787,21 @@ function nextStage(state) {
   if (state.phase !== "cleared") return null;
   return createGame(state.levelIdx + 1);
 }
+/* エンドレスモード（v1.3.0）: 最終ステージ（超上級）をクリアした後、
+   同じダンジョンでゴールなく相対し続ける。終わりはコア破壊（崩落）のみ。
+   退けた回数は endlessRepelled に累計し、学習の要約はその回数で深まり続ける。 */
+function enterEndless(state) {
+  if (!state || state.phase !== "allclear" || state.levelIdx < LEVELS.length - 1) return null;
+  state.endless = true;
+  state.endlessRepelled = state.endlessRepelled || 0;
+  state.phase = "prep";
+  state.partyNo = BALANCE.partiesToClear + 1;
+  state.heroStamina = 1.0;
+  state.heroRoomId = null;
+  state.undoStack = [];
+  log(state, "― 人間側は一度は諦めた。だが、ダンジョンが残る限り、懲りずに勇者隊は送り込まれてくる。エンドレス防衛の始まりだ。回を重ねるごとに、彼らは賢くなっていく。");
+  return state;
+}
 function outcomeLabel(state) {
   if (state.phase === "cleared") return LEVELS[state.levelIdx].name + " クリア";
   if (state.phase === "allclear") return "全ステージ クリア";
@@ -748,7 +812,9 @@ function outcomeDetail(state) {
   if (state.phase === "cleared")
     return "勇者隊を" + BALANCE.partiesToClear + "隊退け、人間側は諦めました。次のステージ「" + LEVELS[state.levelIdx + 1].name + "（" + LEVELS[state.levelIdx + 1].floors + "層）」が開きます。";
   if (state.phase === "allclear")
-    return LEVELS[state.levelIdx].name + LEVELS[state.levelIdx].floors + "層でも勇者隊を" + BALANCE.partiesToClear + "隊退け、人間側は完全に諦めました。モンスター達は生き延びました。";
+    return LEVELS[state.levelIdx].name + LEVELS[state.levelIdx].floors + "層でも勇者隊を" + BALANCE.partiesToClear + "隊退け、人間側は完全に諦めました。モンスター達は生き延びました。このままエンドレスで、ゴールなく守り続けることもできます。";
+  if (state.phase === "gameover" && state.endless)
+    return "エンドレスで " + (state.endlessRepelled || 0) + " 隊を退け続けましたが、第" + state.partyNo + "隊にコアを破壊されました。学習を深めた勇者隊の前に、ダンジョンは崩落し、モンスターの発生もなくなりました。";
   if (state.phase === "gameover")
     return "第" + state.partyNo + "隊にコアを破壊されました。魔素は止み、ダンジョンは崩落し、モンスターの発生もなくなりました。";
   return "";
@@ -771,8 +837,8 @@ function serialize(state) {
   return s;
 }
 function isValidSave(s) {
-  // v1.2.0 は v1.0.0／v1.1.0／v1.1.1 のセーブを引き継ぐ（新要素は遅延生成で補う）。旧 v1 形式は引き継がない。
-  return !!s && s.appId === "feed_the_dark" && (s.version === VERSION || s.version === "1.1.1" || s.version === "1.1.0" || s.version === "1.0.0") &&
+  // v1.3.0 は v1.0.0／v1.1.0／v1.1.1／v1.2.0 のセーブを引き継ぐ（エンドレス関連の項目は未保存なら未突入として扱う）。旧 v1 形式は引き継がない。
+  return !!s && s.appId === "feed_the_dark" && (s.version === VERSION || s.version === "1.2.0" || s.version === "1.1.1" || s.version === "1.1.0" || s.version === "1.0.0") &&
     Array.isArray(s.rooms) && typeof s.levelIdx === "number" && !!LEVELS[s.levelIdx] &&
     !!s.knowledge && typeof s.stock === "number";
 }
@@ -783,7 +849,8 @@ var api = {
   EVO_CHAINS: EVO_CHAINS, FAMILY_JA: FAMILY_JA, MONSTER_JA: MONSTER_JA, monsterJa: monsterJa,
   LEVELS: LEVELS, BALANCE: BALANCE, SUMMONS: SUMMONS, DECORS: DECORS,
   levelCoef: levelCoef, validateDocument: validateDocument,
-  createGame: createGame, nextStage: nextStage, marchWave: marchWave,
+  createGame: createGame, nextStage: nextStage, enterEndless: enterEndless, marchWave: marchWave,
+  endlessCount: endlessCount, trapKnowCap: trapKnowCap,
   placeTrap: placeTrap, removeTrap: removeTrap, feedRoom: feedRoom,
   evolveRoom: evolveRoom, summonRoom: summonRoom, setDecor: setDecor, undo: undo,
   DECOR_GRID: DECOR_GRID, decorCellKey: decorCellKey, getDecorCells: getDecorCells, setDecorCell: setDecorCell,

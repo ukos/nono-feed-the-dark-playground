@@ -30,6 +30,12 @@
   #titleScreen .logo { width: calc(100% - 40px); border-radius: 12px; box-shadow: 0 6px 30px rgba(0,0,0,.55); }
   #titleScreen .mission { margin-top: 14px; font-size: 14px; color: #e6f0e9; text-align: center; line-height: 1.6; padding: 0 20px; }
   #titleBtns { margin-top: 20px; width: calc(100% - 40px); display: flex; flex-direction: column; gap: 12px; }
+  /* つづきから＋エンドレス回数表示の横並び行（v1.3.0）。回数表示はボタンと重ならない専用位置 */
+  #continueRow { display: flex; gap: 10px; align-items: stretch; }
+  #continueRow .btn { flex: 1; width: auto; }
+  #endlessCount { display: flex; align-items: center; justify-content: center; padding: 0 14px; flex: none;
+    border: 1px solid #8a6d2f; background: rgba(64,44,16,.85); color: #ffd98a; border-radius: 10px;
+    font-size: 14px; font-weight: 800; white-space: nowrap; }
   /* ゲーム画面 */
   #gameScreen { display: none; flex-direction: column; height: 100dvh; padding-top: calc(env(safe-area-inset-top) + 4px); }
   #stageHead { position: relative; padding: 4px 14px 6px; background: #101820; border-bottom: 1px solid #274035; flex: none; }
@@ -163,7 +169,10 @@
     <div class="mission">魔素で魔物を育て、罠を貼り、コアを守れ。<br>勇者隊を3隊退ければ、人間側は諦める。</div>
     <div id="titleBtns">
       <button class="btn" id="newGameBtn">はじめから</button>
-      <button class="btn" id="continueBtn" style="display:none">つづきから</button>
+      <div id="continueRow" style="display:none">
+        <button class="btn" id="continueBtn">つづきから</button>
+        <div id="endlessCount" style="display:none">退けた隊 0</div>
+      </div>
     </div>
   </div>
 
@@ -221,7 +230,7 @@
       <button class="btn" id="wipeCancelBtn">やめる</button>
     </div>
   </div>
-  <div class="ver">v1.2.0</div>
+  <div class="ver">v1.3.0</div>
 </div>
 
 <script src="nono-sfx.js"></script>
@@ -749,10 +758,17 @@ let marchHead = null; // 進軍アニメ中は開始時点の表示を保つ
 function renderHead() {
   const lv = E.LEVELS[state.levelIdx];
   const hd = marching && marchHead ? marchHead : state;
-  $("turnTitle").textContent = lv.name + "（" + lv.floors + "層）― 第" + hd.partyNo + "隊";
-  $("turnSub").textContent = "退けた隊 " + hd.partiesRepelled + "／" + E.BALANCE.partiesToClear +
-    "（3隊で人間側が諦める）／魔素ストック " + hd.stock +
-    (marching ? "／進軍中" : "／整備中（手番外）");
+  if (hd.endless) {
+    $("turnTitle").textContent = lv.name + "（" + lv.floors + "層）― エンドレス 第" + hd.partyNo + "隊";
+    $("turnSub").textContent = "エンドレスで退けた隊 " + (hd.endlessRepelled || 0) +
+      "／魔素ストック " + hd.stock +
+      (marching ? "／進軍中" : "／整備中（手番外）。回を重ねるごとに勇者隊は賢くなる");
+  } else {
+    $("turnTitle").textContent = lv.name + "（" + lv.floors + "層）― 第" + hd.partyNo + "隊";
+    $("turnSub").textContent = "退けた隊 " + hd.partiesRepelled + "／" + E.BALANCE.partiesToClear +
+      "（3隊で人間側が諦める）／魔素ストック " + hd.stock +
+      (marching ? "／進軍中" : "／整備中（手番外）");
+  }
   const st = marching ? state.heroStamina : 1.0;
   $("staminaNum").textContent = st.toFixed(2);
   $("staminaFill").style.width = Math.round(st * 100) + "%";
@@ -868,7 +884,8 @@ async function onMarch() {
   initAudio();
   marching = true;
   mapView = "overview";
-  marchHead = { partyNo: state.partyNo, partiesRepelled: state.partiesRepelled, stock: state.stock };
+  marchHead = { partyNo: state.partyNo, partiesRepelled: state.partiesRepelled, stock: state.stock,
+    endless: state.endless, endlessRepelled: state.endlessRepelled || 0 };
   state.heroStamina = 1.0;
   const before = state.logs.length;
   const result = E.marchWave(state);
@@ -949,10 +966,18 @@ function showResult() {
     E.HERO_ROSTER.map((h) => h.name).join("／") + "</div>";
   const btns = [];
   if (state.phase === "cleared") btns.push({ id: "nextStageBtn", label: "次のステージへ（" + E.LEVELS[state.levelIdx + 1].name + "）" });
-  if (state.phase === "gameover") btns.push({ id: "retryBtn", label: "このステージをやり直す" });
+  if (state.phase === "gameover") btns.push({ id: "retryBtn", label: state.endless ? "超上級をやり直す" : "このステージをやり直す" });
+  if (state.phase === "allclear") btns.push({ id: "endlessBtn", label: "エンドレスで守り続ける" });
   if (state.phase === "allclear") btns.push({ id: "retryBtn", label: "はじめから（初級）" });
   btns.push({ id: "resultTitleBtn", label: "タイトルへ" });
   $("resultBtns").innerHTML = btns.map((b) => '<button class="btn" id="' + b.id + '">' + b.label + "</button>").join("");
+  const eb = $("endlessBtn");
+  if (eb) eb.addEventListener("click", () => {
+    initAudio(); playSfx("ok");
+    E.enterEndless(state);
+    selectedRoomId = null; mapView = "overview"; selectedMat = null;
+    saveGame(); showGame();
+  });
   const ns = $("nextStageBtn");
   if (ns) ns.addEventListener("click", () => {
     initAudio(); playSfx("ok");
@@ -1008,7 +1033,15 @@ $("wipeCancelBtn").addEventListener("click", () => { initAudio(); playSfx("back"
 /* ---------- タイトル・共通ボタン配線 ---------- */
 function refreshTitleButtons() {
   const saved = loadSave();
-  $("continueBtn").style.display = saved ? "flex" : "none";
+  $("continueRow").style.display = saved ? "flex" : "none";
+  // エンドレス突入済みのセーブだけ、つづきからの横に退けた累計回数を出す（v1.3.0）
+  const ec = $("endlessCount");
+  if (saved && saved.endless) {
+    ec.style.display = "flex";
+    ec.textContent = "退けた隊 " + (saved.endlessRepelled || 0);
+  } else {
+    ec.style.display = "none";
+  }
 }
 $("newGameBtn").addEventListener("click", () => {
   initAudio();
