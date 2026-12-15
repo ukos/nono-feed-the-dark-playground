@@ -79,7 +79,23 @@
   .floorBlock.collapse { transition: transform 1.1s ease-in, opacity 1.1s; transform: translateY(46px) rotate(2.5deg); opacity: .25; }
   .floorTag { position: absolute; left: 6px; top: 2px; z-index: 6; font-size: 11px; font-weight: 800; letter-spacing: .06em;
     color: #9fe8c0; background: rgba(13,20,27,.88); border: 1px solid #2c4638; border-radius: 6px; padding: 2px 7px; pointer-events: none; }
-  .pillRow { display: flex; gap: 6px; justify-content: center; padding: 3px 10px 0; flex-wrap: wrap; }
+  .pillRow { display: flex; gap: 6px; justify-content: center; padding: 3px 10px 0; flex-wrap: wrap;
+    position: relative; z-index: 4; }
+  /* 通路ワイヤーフレーム（天空の眼: 盤面を透かして見える迷路の骨格） */
+  #dungeonMap { position: relative; }
+  #wireSvg { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; overflow: visible;
+    transition: opacity .45s; }
+  #dungeonMap.wiring #wireSvg { opacity: .15; }
+  .wLine { stroke: rgba(87,199,133,.38); stroke-width: 1.5; stroke-dasharray: 5 5; fill: none; }
+  .wRoute { stroke: #ffd98a; stroke-width: 2.6; stroke-dasharray: 8 5; fill: none; opacity: .95;
+    filter: drop-shadow(0 0 4px rgba(255,217,138,.75)); animation: wireFlow 1.1s linear infinite; }
+  @keyframes wireFlow { to { stroke-dashoffset: -13; } }
+  .plateWrap svg.floorWires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible;
+    z-index: 1; pointer-events: none; }
+  .plateWrap.wire .floorWires { opacity: .35; }
+  /* パン可能な盤面（階設計マップ） */
+  .panView { position: relative; overflow: hidden; touch-action: none; }
+  .panBoard { position: absolute; left: 0; top: 0; will-change: transform; }
   .pill { font-size: 11px; line-height: 1.5; background: rgba(13,20,27,.95); border: 1px solid #2c4638; border-radius: 999px;
     padding: 2px 10px; cursor: pointer; white-space: nowrap; }
   .pill.sel { border-color: #ffd98a; color: #ffd98a; }
@@ -184,7 +200,7 @@
       <button class="btn" id="wipeCancelBtn">やめる</button>
     </div>
   </div>
-  <div class="ver">v1.0.0</div>
+  <div class="ver">v1.1.0</div>
 </div>
 
 <script src="nono-sfx.js"></script>
@@ -309,21 +325,22 @@ const PALETTE = [
       desc: E.SUMMONS[s].desc + " 召喚後、部屋の魔素は " + E.BALANCE.summonFeedAfter.toFixed(1) + " まで落ちる。" })) },
   { sec: "飾り（箱庭）", items: Object.keys(E.DECORS).map((d) => ({
       kind: "decor", arg: d, name: E.DECORS[d], cost: 0,
-      spr: () => decorSpr(d, 40), desc: "箱庭の飾り。置いても数値は変わらない。" })) }
+      spr: () => decorSpr(d, 40), desc: "箱庭の飾り。盤面のマスに置く。置いても数値は変わらない。" })) }
 ];
 let mapView = "overview";       // "overview" | floor number
 let tool = "place";             // "place" | "tidy"
 let selectedMat = null;         // palette item
 let selectedRoomId = null;
 let marching = false;
+let marchRemain = null;   // 進軍中に残っている予想進路（部屋id列）。表示の強調はこれに追随する
 const pct = (x) => Math.round(x * 100) + "%";
 
 /* ---------- アイソメトリック床板の描画 ---------- */
 function plateSVG(w, h) {
   const t = Math.max(7, h * 0.09); // 板の厚み
   const grid = [];
-  for (let i = 1; i < 4; i++) {
-    const a = i / 4;
+  for (let i = 1; i < 8; i++) {   // マス目 8×8（v1.1.0: 4分割から2倍に細分化）
+    const a = i / 8;
     // 菱形の辺に平行な格子線（菱形の内側に収まる端点）
     grid.push('<line x1="' + (w / 2 * (1 - a)) + '" y1="' + (a * h / 2) + '" x2="' + (w - a * w / 2) + '" y2="' + (h / 2 * (1 + a)) + '"/>');
     grid.push('<line x1="' + (w / 2 * (1 + a)) + '" y1="' + (a * h / 2) + '" x2="' + (a * w / 2) + '" y2="' + (h / 2 * (1 + a)) + '"/>');
@@ -370,7 +387,9 @@ function overviewPlateW() {
   return Math.min(vw - 110, 270);
 }
 function renderOverview() {
-  const route = new Set(E.predictRoute(state));
+  // 進軍中は「残りの予想進路」、整備中は推論の予想進路を表示データにする（エンジン予測と一致）
+  const routeIds = (marching && marchRemain) ? marchRemain : E.predictRoute(state);
+  const route = new Set(routeIds);
   const w = overviewPlateW(), h = w / 2, t = Math.max(7, h * 0.09);
   const u = w / 7.2;
   let html = "";
@@ -404,14 +423,126 @@ function renderOverview() {
       initAudio(); selectedRoomId = el.dataset.room; playSfx("click"); render();
     });
   });
+  drawCorridors();
+}
+/* ---------- 通路ワイヤーフレーム（天空の眼） ----------
+   部屋どうしを結ぶ通路を、床板を透かすワイヤーフレームの線で描く。
+   階内は2室を結び、階どうしは全ての組み合わせを結ぶ（実際の移動グラフ）。
+   予想進路に沿った通路だけ光らせて浮かび上がらせる。 */
+function drawCorridors() {
+  const map = $("dungeonMap");
+  const old = map.querySelector("#wireSvg");
+  if (old) old.remove();
+  if (mapView !== "overview" || !state) return;
+  const mapRect = map.getBoundingClientRect();
+  const pts = {};
+  document.querySelectorAll("[data-plate]").forEach((pl) => {
+    const f = Number(pl.dataset.plate);
+    const rooms = E.roomsOnFloor(state, f);
+    const anchors = roomAnchors(rooms);
+    const r = pl.getBoundingClientRect();
+    rooms.forEach((room, i) => {
+      pts[room.id] = {
+        x: r.left - mapRect.left + anchors[i].x / 100 * r.width,
+        y: r.top - mapRect.top + anchors[i].y / 100 * r.height
+      };
+    });
+  });
+  const routeIds = (marching && marchRemain) ? marchRemain : E.predictRoute(state);
+  const routePair = new Set();
+  for (let i = 0; i + 1 < routeIds.length; i++) routePair.add(routeIds[i] + ">" + routeIds[i + 1]);
+  const line = (a, b, cls) => '<line class="' + cls + '" x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) +
+    '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '"/>';
+  let lines = "";
+  for (let f = 1; f <= state.floors; f++) {
+    const rooms = E.roomsOnFloor(state, f);
+    if (rooms.length === 2 && pts[rooms[0].id] && pts[rooms[1].id])
+      lines += line(pts[rooms[0].id], pts[rooms[1].id], "wLine");
+  }
+  for (let f = 1; f < state.floors; f++) {
+    const A = E.roomsOnFloor(state, f), B = E.roomsOnFloor(state, f + 1);
+    A.forEach((a) => B.forEach((b) => {
+      if (!pts[a.id] || !pts[b.id]) return;
+      lines += line(pts[a.id], pts[b.id], routePair.has(a.id + ">" + b.id) ? "wRoute" : "wLine");
+    }));
+  }
+  if (!lines) return;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.id = "wireSvg";
+  svg.setAttribute("width", map.scrollWidth);
+  svg.setAttribute("height", map.scrollHeight);
+  svg.innerHTML = lines;
+  map.appendChild(svg);
+}
+/* ---------- 階設計マップ（パン可能な拡大盤面＋通路ワイヤーフレーム＋マス飾り） ---------- */
+let boardPan = { x: 0, y: 0 };
+let panResetPending = true;
+function clampBoardPan(view, board) {
+  const vw2 = view.clientWidth, vh2 = view.clientHeight;
+  const bw = board.offsetWidth, bh = board.offsetHeight;
+  boardPan.x = bw <= vw2 ? (vw2 - bw) / 2 : Math.max(vw2 - bw, Math.min(0, boardPan.x));
+  boardPan.y = bh <= vh2 ? (vh2 - bh) / 2 : Math.max(vh2 - bh, Math.min(0, boardPan.y));
+  board.style.transform = "translate(" + boardPan.x + "px," + boardPan.y + "px)";
+}
+/* 盤面%座標 → アイソメトリックのマス（DECOR_GRID×DECOR_GRID）。盤面の外・側面は null */
+function cellFromPoint(px, py, geom) {
+  const x = px / 100 * geom.w, y = py / 100 * (geom.h + geom.t);
+  if (y > geom.h) return null;
+  const a = (2 * y / geom.h + 2 * x / geom.w - 1) / 2;
+  const b = (2 * y / geom.h - 2 * x / geom.w + 1) / 2;
+  if (a < 0 || a >= 1 || b < 0 || b >= 1) return null;
+  return { cx: Math.floor(a * E.DECOR_GRID), cy: Math.floor(b * E.DECOR_GRID) };
+}
+function cellCenter(cx, cy, geom) {
+  const a = (cx + 0.5) / E.DECOR_GRID, b = (cy + 0.5) / E.DECOR_GRID;
+  const x = geom.w / 2 * (1 + a - b), y = (a + b) * geom.h / 2;
+  return { left: x / geom.w * 100, top: y / (geom.h + geom.t) * 100 };
+}
+function decorCellObjects(floor, geom, u) {
+  const cells = E.getDecorCells(state);
+  let html = "";
+  Object.keys(cells).forEach((key) => {
+    const parts = key.split(":").map(Number);
+    if (parts[0] !== floor) return;
+    const c = cellCenter(parts[1], parts[2], geom);
+    html += '<div class="obj back" style="left:' + c.left + '%;top:' + c.top + '%">' +
+      decorSpr(cells[key], Math.round(u * 0.62)) + "</div>";
+  });
+  return html;
+}
+/* 階設計マップ内の通路: 階内の2室を結ぶ線＋上下階への昇降の骨格。予想進路の区間は光る */
+function floorWiresSVG(floor, rooms, anchors, geom) {
+  const H = geom.h + geom.t;
+  const pt = (a) => ({ x: a.x / 100 * geom.w, y: a.y / 100 * H });
+  const route = E.predictRoute(state);
+  const routeHere = route[floor - 1];
+  let lines = "";
+  const seg = (p, q, cls) => '<line class="' + cls + '" x1="' + p.x.toFixed(1) + '" y1="' + p.y.toFixed(1) +
+    '" x2="' + q.x.toFixed(1) + '" y2="' + q.y.toFixed(1) + '"/>';
+  if (rooms.length === 2) lines += seg(pt(anchors[0]), pt(anchors[1]), "wLine");
+  rooms.forEach((room, i) => {
+    const A = pt(anchors[i]);
+    const isRoute = room.id === routeHere;
+    if (floor < state.floors) {  // 下の階へ降りる骨格
+      const ex = A.x + (geom.w / 2 - A.x) * 0.6, ey = A.y + (geom.h * 0.99 - A.y) * 0.6;
+      lines += seg(A, { x: ex, y: ey }, isRoute && route[floor] !== undefined ? "wRoute" : "wLine");
+    }
+    if (floor > 1) {  // 上の階から来る骨格
+      const sx = A.x + (geom.w / 2 - A.x) * 0.6, sy = A.y + (geom.h * 0.01 - A.y) * 0.6;
+      lines += seg({ x: sx, y: sy }, A, isRoute ? "wRoute" : "wLine");
+    }
+  });
+  return '<svg class="floorWires" viewBox="0 0 ' + geom.w + ' ' + H + '" preserveAspectRatio="none">' + lines + "</svg>";
 }
 function renderFloor(floor) {
   const route = new Set(E.predictRoute(state));
   const vw = Math.min(window.innerWidth, 480);
-  const w = vw - 24, h = w / 2, t = Math.max(7, h * 0.09);
+  const w = Math.round((vw - 24) * 1.8), h = Math.round(w / 2), t = Math.max(7, Math.round(h * 0.09));
+  const boardH = h + t, viewH = Math.min(boardH, 330);
   const u = w / 5.4;
   const rooms = E.roomsOnFloor(state, floor);
   const anchors = roomAnchors(rooms);
+  const geom = { w: w, h: h, t: t };
   let objs = "";
   rooms.forEach((room, i) => {
     objs += roomObjects(room, anchors[i].x, anchors[i].y, u, {
@@ -419,6 +550,7 @@ function renderFloor(floor) {
       hero: marching && state.heroRoomId === room.id
     });
   });
+  objs += decorCellObjects(floor, geom, u);
   const pills = rooms.map((room) => {
     const inf = E.inferNode(state, room, 1.0);
     return '<span class="pill' + (room.id === selectedRoomId ? " sel" : "") + '" data-room="' + room.id + '">' +
@@ -427,25 +559,76 @@ function renderFloor(floor) {
   }).join("");
   $("dungeonMap").innerHTML =
     '<div class="floorBlock" data-floorblock="' + floor + '" style="padding-top:58px">' +
-    '<div class="plateWrap" id="floorPlate" style="width:' + w + 'px;height:' + (h + t) + 'px">' +
-    plateSVG(w, h) + '<span class="floorTag">B' + floor + "F</span>" + objs + "</div>" +
+    '<div class="panView" id="floorPan" style="height:' + viewH + 'px">' +
+    '<div class="panBoard" id="panBoard" style="width:' + w + 'px;height:' + boardH + 'px">' +
+    '<div class="plateWrap" id="floorPlate" style="width:' + w + 'px;height:' + boardH + 'px;margin:0">' +
+    plateSVG(w, h) + floorWiresSVG(floor, rooms, anchors, geom) +
+    '<span class="floorTag">B' + floor + "F</span>" + objs + "</div></div></div>" +
     '<div class="pillRow">' + pills + "</div></div>";
-  // 盤面タップ: 最寄りの部屋アンカーを選んで素材を適用
-  $("floorPlate").addEventListener("click", (ev) => {
-    if (marching) return;
-    initAudio();
-    const rect = ev.currentTarget.getBoundingClientRect();
-    const px = (ev.clientX - rect.left) / rect.width * 100;
-    let best = rooms[0], bestD = 1e9;
-    rooms.forEach((room, i) => {
-      const d = Math.abs(px - anchors[i].x);
-      if (d < bestD) { bestD = d; best = room; }
-    });
-    onRoomTap(best.id);
-  });
+  const view = $("floorPan"), board = $("panBoard");
+  if (panResetPending) {
+    boardPan = { x: Math.round((view.clientWidth - w) / 2), y: Math.round((viewH - boardH) / 2) };
+    panResetPending = false;
+  }
+  clampBoardPan(view, board);
+  attachBoardPan(view, board, rooms, anchors, geom);
   document.querySelectorAll("[data-room]").forEach((el) => {
     el.addEventListener("click", () => onRoomTap(el.dataset.room));
   });
+}
+/* ドラッグ=盤面移動（パン）／タップ=配置・編集。移動量8px超でドラッグと判定し、タップと分ける */
+function attachBoardPan(view, board, rooms, anchors, geom) {
+  let drag = null;
+  view.addEventListener("pointerdown", (ev) => {
+    if (marching) return;
+    ev.stopPropagation();
+    try { view.setPointerCapture(ev.pointerId); } catch (e) {}
+    drag = { sx: ev.clientX, sy: ev.clientY, px: boardPan.x, py: boardPan.y, moved: false };
+  });
+  view.addEventListener("pointermove", (ev) => {
+    if (!drag) return;
+    const dx = ev.clientX - drag.sx, dy = ev.clientY - drag.sy;
+    if (!drag.moved && Math.hypot(dx, dy) > 8) drag.moved = true;
+    if (drag.moved) { boardPan.x = drag.px + dx; boardPan.y = drag.py + dy; clampBoardPan(view, board); }
+  });
+  view.addEventListener("pointerup", (ev) => {
+    if (!drag) return;
+    const wasDrag = drag.moved;
+    drag = null;
+    if (wasDrag || marching) return;
+    const rect = board.getBoundingClientRect();
+    const px = (ev.clientX - rect.left) / rect.width * 100;
+    const py = (ev.clientY - rect.top) / rect.height * 100;
+    let best = rooms[0], bestD = 1e9;
+    rooms.forEach((room, i) => {
+      const d = Math.hypot(px - anchors[i].x, py - anchors[i].y);
+      if (d < bestD) { bestD = d; best = room; }
+    });
+    handleBoardTap(best.id, cellFromPoint(px, py, geom));
+  });
+  view.addEventListener("pointercancel", () => { drag = null; });
+}
+/* 盤面タップの適用: 飾り素材はマスへ、それ以外は最寄りの部屋へ（従来どおり） */
+function handleBoardTap(roomId, cell) {
+  if (marching) return;
+  initAudio();
+  selectedRoomId = roomId;
+  if (tool === "tidy" && cell) {
+    const key = E.decorCellKey(mapView, cell.cx, cell.cy);
+    if (E.getDecorCells(state)[key]) {
+      const r = E.setDecorCell(state, mapView, cell.cx, cell.cy, null);
+      if (r.ok) { playSfx("back"); saveGame(); render(); return; }
+    }
+  }
+  if (tool === "place" && selectedMat && selectedMat.kind === "decor") {
+    if (!cell) { playSfx("err"); render(); return; }
+    const r = E.setDecorCell(state, mapView, cell.cx, cell.cy, selectedMat.arg);
+    playSfx(r.ok ? "drop" : "err");
+    if (r.ok) saveGame();
+    render();
+    return;
+  }
+  onRoomTap(roomId);
 }
 </script>
 <script>
@@ -460,7 +643,7 @@ function renderPalette() {
   if (!show) return;
   if (tool === "tidy") {
     $("palette").innerHTML = '<div class="palSec">整える</div><div style="font-size:12px;color:#b9c8c0;line-height:1.6;padding:2px">' +
-      "部屋をタップすると、罠（代償の半分が戻る）→飾りの順に取り除きます。</div>";
+      "盤面をタップすると、マスの飾り→罠（代償の半分が戻る）→部屋の飾りの順に取り除きます。</div>";
     return;
   }
   $("palette").innerHTML = PALETTE.map((sec) =>
@@ -502,7 +685,8 @@ function renderInfo() {
   if (mapView !== "overview" && tool === "place" && selectedMat) {
     $("infoPanel").innerHTML = '<div class="nm">' + selectedMat.name +
       (selectedMat.cost ? "（魔素ストック " + selectedMat.cost + "）" : "（無料）") + "</div>" +
-      '<div class="mt">' + selectedMat.desc + " 部屋をタップして置きます。</div>" +
+      '<div class="mt">' + selectedMat.desc +
+      (selectedMat.kind === "decor" ? " 盤面のマスをタップして置きます。盤面はドラッグで動かせます。" : " 部屋をタップして置きます。") + "</div>" +
       (room ? '<div class="infer">選択中の部屋: ' + E.roomLabel(room) + "</div>" : "");
     return;
   }
@@ -549,8 +733,8 @@ function renderHead() {
     });
   });
   $("mapHead").textContent = mapView === "overview"
-    ? "天空の眼 ― 全層見渡し（予想進路つき）"
-    : "B" + mapView + "F 設計マップ ― 素材を選んで部屋をタップ";
+    ? "天空の眼 ― 全層見渡し（通路と予想進路）"
+    : "B" + mapView + "F 設計マップ ― 素材を選んでタップ／ドラッグで盤面移動";
   $("undoBtn").classList.toggle("disabled", marching || !state.undoStack.length);
   $("marchBtn").classList.toggle("disabled", marching);
   refreshMuteBtn();
@@ -573,8 +757,10 @@ function switchView(next) {
   if (switching || next === mapView) return;
   switching = true;
   playSfx("click");
-  // 現在の床板をすべてワイヤーフレーム透過にする
+  if (next !== "overview") panResetPending = true;
+  // 現在の床板をすべてワイヤーフレーム透過にする（通路線も薄くする）
   document.querySelectorAll(".plateWrap").forEach((el) => el.classList.add("wire"));
+  $("dungeonMap").classList.add("wiring");
   setTimeout(() => {
     mapView = next;
     if (next !== "overview") {
@@ -587,6 +773,7 @@ function switchView(next) {
     plates.forEach((el) => el.classList.add("wire"));
     requestAnimationFrame(() => requestAnimationFrame(() => {
       plates.forEach((el) => el.classList.remove("wire"));
+      $("dungeonMap").classList.remove("wiring");
       setTimeout(() => { switching = false; }, 460);
     }));
   }, 460);
@@ -620,7 +807,7 @@ function onRoomTap(roomId) {
     else if (m.kind === "feed") r = E.feedRoom(state, roomId);
     else if (m.kind === "evolve") r = E.evolveRoom(state, roomId);
     else if (m.kind === "summon") r = E.summonRoom(state, roomId, m.arg);
-    else if (m.kind === "decor") r = E.setDecor(state, roomId, m.arg);
+    // 飾りは盤面のマスへ置く（v1.1.0）。札タップでは選択のみで、r は null のまま描画へ進む
   } else { playSfx("click"); render(); return; }
   if (r && r.ok) {
     playSfx(selectedMat && (selectedMat.kind === "evolve" || selectedMat.kind === "summon") ? "done" : "drop");
@@ -648,6 +835,7 @@ async function onMarch() {
   state.heroStamina = 1.0;
   const before = state.logs.length;
   const result = E.marchWave(state);
+  marchRemain = result.steps.map((s) => s.roomId);
   const newLogs = state.logs.slice(before);
   // ログは段階表示するため一旦戻す
   state.logs.length = before;
@@ -661,7 +849,9 @@ async function onMarch() {
   pushLines(1); // 侵入
   playSfx("click");
   await sleep(500);
-  for (const step of result.steps) {
+  for (let si = 0; si < result.steps.length; si++) {
+    const step = result.steps[si];
+    marchRemain = result.steps.slice(si).map((s) => s.roomId);  // 残りの予想進路の強調を追随させる
     state.heroRoomId = step.roomId;
     state.heroStamina = Math.max(0, step.staminaAfter);
     renderOverview(); renderHead();
@@ -675,6 +865,7 @@ async function onMarch() {
   }
   pushLines(newLogs.length - li);
   marching = false;
+  marchRemain = null;
   marchHead = null;
   state.heroRoomId = null;
   saveGame();
@@ -817,6 +1008,34 @@ $("muteBtn").addEventListener("click", () => {
 });
 document.addEventListener("touchend", () => { if (!audioReady && state) initAudio(); }, { passive: true });
 window.addEventListener("resize", () => { if (state && !marching) render(); });
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => { if (state && mapView === "overview" && !marching) drawCorridors(); });
+}
+/* 天空の眼のドラッグスクロール（マウス／ペン。タッチは標準スクロールに任せる）。
+   移動量8px超でドラッグと判定し、直後のクリック（階切替・部屋選択）を抑止する */
+(function attachDragScroll() {
+  const sc = $("mapScroll");
+  let drag = null, suppress = false;
+  sc.addEventListener("pointerdown", (ev) => {
+    if (ev.pointerType === "touch" || marching) return;
+    drag = { sx: ev.clientX, sy: ev.clientY, sl: sc.scrollLeft, st: sc.scrollTop, moved: false };
+  });
+  sc.addEventListener("pointermove", (ev) => {
+    if (!drag) return;
+    const dx = ev.clientX - drag.sx, dy = ev.clientY - drag.sy;
+    if (!drag.moved && Math.hypot(dx, dy) > 8) drag.moved = true;
+    if (drag.moved) { sc.scrollLeft = drag.sl - dx; sc.scrollTop = drag.st - dy; }
+  });
+  const end = () => {
+    if (drag && drag.moved) { suppress = true; setTimeout(() => { suppress = false; }, 120); }
+    drag = null;
+  };
+  sc.addEventListener("pointerup", end);
+  sc.addEventListener("pointercancel", end);
+  sc.addEventListener("click", (ev) => {
+    if (suppress) { ev.stopPropagation(); ev.preventDefault(); suppress = false; }
+  }, true);
+})();
 refreshTitleButtons();
 refreshMuteBtn();
 </script>

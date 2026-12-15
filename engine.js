@@ -1,4 +1,6 @@
-/* FEED THE DARK ― No Hero Leaves: engine.js (v1.0.0 全面リビルド)
+/* FEED THE DARK ― No Hero Leaves: engine.js (v1.1.0)
+v1.1.0 追加（2026-12-15 ユーザー指示）: 超上級15層（4段階目）、盤面グリッド8×8化に伴う
+マス単位の飾り配置（数値不変の箱庭要素）。数値・学習・推論の確定仕様は v1.0.0 から不変。
 基盤は統一ノードエンジン（Unified Node Engine）v1.9 のデータ骨格。
 NONO GAMES 共通コア socialCore.js は使わない（企画ブリーフ PREMISE）。
 データ正本: muscle-feed-nono-adjusted-v1.9/data/feed_the_dark_game_data.json
@@ -27,7 +29,7 @@ NONO GAMES 共通コア socialCore.js は使わない（企画ブリーフ PREMI
 
 var SAVE_KEY = "feed_the_dark_save_v2";       // 新形式へ切り替え（旧 v1 は破棄）
 var OLD_SAVE_KEY = "feed_the_dark_save_v1";
-var VERSION = "1.0.0";
+var VERSION = "1.1.0";
 
 function deepClone(o) { return JSON.parse(JSON.stringify(o)); }
 function round4(v) { return Number(Number(v).toFixed(4)); }
@@ -137,7 +139,11 @@ function crystalJa(st) { return st === "depleted" ? "枯渇" : "結晶段階" + 
 var LEVELS = [
   { id: "beginner",     name: "初級", floors: 3,  roomsPerFloor: [1, 2, 1],                   stockInit: 6,  stockRefill: 4 },
   { id: "intermediate", name: "中級", floors: 5,  roomsPerFloor: [1, 2, 2, 1, 1],             stockInit: 8,  stockRefill: 5 },
-  { id: "advanced",     name: "上級", floors: 10, roomsPerFloor: [1, 2, 1, 2, 1, 2, 1, 2, 1, 1], stockInit: 12, stockRefill: 7 }
+  { id: "advanced",     name: "上級", floors: 10, roomsPerFloor: [1, 2, 1, 2, 1, 2, 1, 2, 1, 1], stockInit: 12, stockRefill: 7 },
+  /* 超上級15層: 1室と2室の交互を延長し、最深はコアの1室。厳密な交互では22室になるため、
+     深層（13〜15層）を1室に寄せて指定どおり計21室とした（2026-12-15 調整として明記）。
+     ストックは層数比例の仮置き（初期15／補充9）。係数は既存式 (5÷15)^0.85 ≒ 0.393 をそのまま適用。 */
+  { id: "super",        name: "超上級", floors: 15, roomsPerFloor: [1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1], stockInit: 15, stockRefill: 9 }
 ];
 /* レベル係数: 毒・罠・戦闘・基礎消耗の全ダメージに一律。
    物語上は「コアの魔素が階層数に分散する／少ない階層ほど濃い」。 */
@@ -457,6 +463,7 @@ function createGame(levelIdx) {
     partiesRepelled: 0, partyNo: 1,
     heroStamina: 1.0, heroRoomId: null,
     knowledge: freshKnowledge(rooms),
+    decorCells: {},           // マス単位の飾り（v1.1.0、数値不変）"階:列:行" -> decorId
     phase: "prep",            // prep | marching | cleared | gameover | allclear
     undoStack: [],
     logs: []
@@ -469,13 +476,15 @@ function createGame(levelIdx) {
 /* ---------- 整備（手番外・魔素ストック制・戻す最大20手） ---------- */
 var UNDO_CAP = 20;
 function pushUndo(state) {
-  state.undoStack.push({ rooms: deepClone(state.rooms), stock: state.stock });
+  state.undoStack.push({ rooms: deepClone(state.rooms), stock: state.stock,
+    decorCells: deepClone(state.decorCells || {}) });
   while (state.undoStack.length > UNDO_CAP) state.undoStack.shift();
 }
 function undo(state) {
   if (state.phase !== "prep" || !state.undoStack.length) return { ok: false, reason: "nothing" };
   var snap = state.undoStack.pop();
   state.rooms = snap.rooms; state.stock = snap.stock;
+  state.decorCells = snap.decorCells || {};
   log(state, "整備を1手戻した。魔素ストック " + state.stock + "。");
   return { ok: true };
 }
@@ -558,6 +567,27 @@ function setDecor(state, roomId, decorId) {
   log(state, roomLabel(room) + (decorId ? " に " + DECORS[decorId] + " を置いた。" : " の飾りを取り除いた。"));
   return { ok: true, cost: 0 };
 }
+/* ---------- マス単位の飾り（v1.1.0） ----------
+   盤面グリッドは DECOR_GRID × DECOR_GRID のマス。飾りは階ごとにマスへ置く箱庭要素で、
+   数値には一切影響しない（確定仕様どおり）。座標変換（アイソメトリック）は画面側の責務。 */
+var DECOR_GRID = 8;
+function decorCellKey(floor, cx, cy) { return floor + ":" + cx + ":" + cy; }
+function getDecorCells(state) {
+  if (!state.decorCells) state.decorCells = {};   // v1.0.0 セーブには無いので遅延生成
+  return state.decorCells;
+}
+function setDecorCell(state, floor, cx, cy, decorId) {
+  if (state.phase !== "prep") return { ok: false, reason: "phase" };
+  if (decorId !== null && !DECORS[decorId]) return { ok: false, reason: "no_decor" };
+  if (!(cx >= 0 && cx < DECOR_GRID && cy >= 0 && cy < DECOR_GRID)) return { ok: false, reason: "no_cell" };
+  var cells = getDecorCells(state);
+  var key = decorCellKey(floor, cx, cy);
+  if ((cells[key] || null) === decorId) return { ok: false, reason: "same" };
+  pushUndo(state);
+  if (decorId === null) delete cells[key]; else cells[key] = decorId;
+  log(state, "B" + floor + "F の盤面に" + (decorId ? " " + DECORS[decorId] + " を置いた。" : "あった飾りを取り除いた。"));
+  return { ok: true, cost: 0 };
+}
 
 /* ---------- 進軍フェーズ（手番が進むのはここだけ） ----------
    勇者隊は階ごとに推論＋知識で進路を選び、入室ダメージを受ける。
@@ -627,7 +657,7 @@ function outcomeDetail(state) {
   if (state.phase === "cleared")
     return "勇者隊を" + BALANCE.partiesToClear + "隊退け、人間側は諦めました。次のステージ「" + LEVELS[state.levelIdx + 1].name + "（" + LEVELS[state.levelIdx + 1].floors + "層）」が開きます。";
   if (state.phase === "allclear")
-    return "上級10層でも勇者隊を" + BALANCE.partiesToClear + "隊退け、人間側は完全に諦めました。モンスター達は生き延びました。";
+    return LEVELS[state.levelIdx].name + LEVELS[state.levelIdx].floors + "層でも勇者隊を" + BALANCE.partiesToClear + "隊退け、人間側は完全に諦めました。モンスター達は生き延びました。";
   if (state.phase === "gameover")
     return "第" + state.partyNo + "隊にコアを破壊されました。魔素は止み、ダンジョンは崩落し、モンスターの発生もなくなりました。";
   return "";
@@ -650,7 +680,8 @@ function serialize(state) {
   return s;
 }
 function isValidSave(s) {
-  return !!s && s.appId === "feed_the_dark" && s.version === VERSION &&
+  // v1.1.0 は v1.0.0 のセーブを引き継ぐ（新要素は遅延生成で補う）。旧 v1 形式は引き継がない。
+  return !!s && s.appId === "feed_the_dark" && (s.version === VERSION || s.version === "1.0.0") &&
     Array.isArray(s.rooms) && typeof s.levelIdx === "number" && !!LEVELS[s.levelIdx] &&
     !!s.knowledge && typeof s.stock === "number";
 }
@@ -664,6 +695,7 @@ var api = {
   createGame: createGame, nextStage: nextStage, marchWave: marchWave,
   placeTrap: placeTrap, removeTrap: removeTrap, feedRoom: feedRoom,
   evolveRoom: evolveRoom, summonRoom: summonRoom, setDecor: setDecor, undo: undo,
+  DECOR_GRID: DECOR_GRID, decorCellKey: decorCellKey, getDecorCells: getDecorCells, setDecorCell: setDecorCell,
   getRoom: getRoom, roomsOnFloor: roomsOnFloor, coreRoom: coreRoom,
   roomLabel: roomLabel, monsterNameOf: monsterNameOf, dangerOf: dangerOf, powerOf: powerOf,
   crystalStageFor: crystalStageFor, crystalJa: crystalJa,
