@@ -19,106 +19,121 @@
   body { font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif; background: #0b0f14; color: #e8eef2; display: flex; justify-content: center; }
   #app { width: 100%; max-width: 480px; height: 100dvh; position: relative; display: flex; flex-direction: column; overflow: hidden; }
   .ver { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: rgba(255,255,255,.55); z-index: 30; pointer-events: none; }
-  .btn { display: flex; align-items: center; gap: 10px; width: 100%; height: 56px; padding: 0 14px;
+  .btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 56px; padding: 0 14px;
     background: rgba(16,24,32,.94); color: #e8eef2; border: 1px solid #3f6d5a; border-radius: 10px;
-    font-size: 16px; font-weight: 700; text-align: left; white-space: nowrap; overflow: hidden; cursor: pointer; }
+    font-size: 16px; font-weight: 700; text-align: center; white-space: nowrap; overflow: hidden; cursor: pointer; }
   .btn:active { background: rgba(38,70,54,.95); }
-  .btn small { font-size: 12px; font-weight: 400; color: #b9c8c0; overflow: hidden; text-overflow: ellipsis; }
   .btn.disabled { opacity: .45; pointer-events: none; }
-  #titleScreen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; z-index: 20; background: #0b0f14; padding-top: env(safe-area-inset-top); }
-  #titleScreen .logo { width: 88%; margin-top: 6dvh; border-radius: 12px; box-shadow: 0 6px 30px rgba(0,0,0,.55); }
-  #titleScreen .mission { margin-top: 14px; font-size: 14px; color: #e6f0e9; text-align: center; line-height: 1.6; padding: 0 18px; }
-  #titleBtns { margin-top: 22px; width: 88%; display: flex; flex-direction: column; gap: 12px; }
-  #gameScreen { display: none; flex-direction: column; height: 100dvh; padding-top: calc(env(safe-area-inset-top) + 6px); }
-  #gameMain { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
-  #stageHead { position: relative; padding: 6px 14px 8px; background: #101820; border-bottom: 1px solid #274035; }
-  #turnTitle { font-size: 18px; font-weight: 800; }
-  #turnSub { font-size: 12.5px; color: #b9c8c0; margin-top: 1px; padding-right: 54px; line-height: 1.45; }
-  #muteBtn { position: absolute; top: 6px; right: 10px; width: 42px; height: 42px; border-radius: 50%;
-    border: 1px solid #3f6d5a; background: rgba(16,24,32,.88); color: #e8eef2; font-size: 18px; cursor: pointer; z-index: 2; }
-  .gauge { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 8px 12px 0; }
-  .gauge .lbl { width: 110px; flex: none; color: #b9c8c0; white-space: nowrap; }
+  /* タイトル画面（標準 v1.1: 上余白 safe-area+20px、ボタン間隔12px・高さ56px・左右20px） */
+  #titleScreen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; z-index: 20;
+    background: #0b0f14; padding-top: calc(env(safe-area-inset-top) + 20px); }
+  #titleScreen .logo { width: calc(100% - 40px); border-radius: 12px; box-shadow: 0 6px 30px rgba(0,0,0,.55); }
+  #titleScreen .mission { margin-top: 14px; font-size: 14px; color: #e6f0e9; text-align: center; line-height: 1.6; padding: 0 20px; }
+  #titleBtns { margin-top: 20px; width: calc(100% - 40px); display: flex; flex-direction: column; gap: 12px; }
+  /* ゲーム画面 */
+  #gameScreen { display: none; flex-direction: column; height: 100dvh; padding-top: calc(env(safe-area-inset-top) + 4px); }
+  #stageHead { position: relative; padding: 4px 14px 6px; background: #101820; border-bottom: 1px solid #274035; flex: none; }
+  #turnTitle { font-size: 17px; font-weight: 800; padding-right: 48px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #turnSub { font-size: 12px; color: #b9c8c0; margin-top: 1px; padding-right: 48px; line-height: 1.45; }
+  #muteBtn { position: absolute; top: 4px; right: 10px; width: 40px; height: 40px; border-radius: 50%;
+    border: 1px solid #3f6d5a; background: rgba(16,24,32,.88); color: #e8eef2; font-size: 17px; cursor: pointer; z-index: 2; }
+  .gauge { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 6px 12px 0; flex: none; }
+  .gauge .lbl { width: 104px; flex: none; color: #b9c8c0; white-space: nowrap; }
   .gauge .track { flex: 1; height: 10px; background: #1c2a33; border-radius: 5px; overflow: hidden; }
-  .gauge .fill { height: 100%; background: #57c785; transition: width .4s; display: block; }
+  .gauge .fill { height: 100%; background: #57c785; transition: width .45s; display: block; }
   .gauge.warn .fill { background: #d0a03f; } .gauge.bad .fill { background: #d05a4d; }
-  .gauge .num { width: 38px; text-align: right; font-weight: 800; flex: none; }
-  #alerts { display: flex; gap: 6px; padding: 6px 12px 0; }
-  .alert { flex: 1; font-size: 11px; line-height: 1.5; background: #131e26; border: 1px solid #2c4638; border-radius: 8px; padding: 6px 8px; }
-  .alert.bad { border-color: #8a3b32; } .alert b { color: #9fe8c0; }
-  .secHead { padding: 12px 14px 0; font-size: 13px; font-weight: 800; color: #9fe8c0; }
-  .layerLbl { font-size: 12px; color: #b9c8c0; margin-bottom: 4px; }
-  .node.active { border-color: #ffd98a; background: #1d2a20; }
-  .node.heroHere { box-shadow: 0 0 0 1px #57c785 inset; }
-  .tile { flex: none; width: 56px; height: 56px; border-radius: 6px; background-image: url("assets/terrain-tiles.png"); background-size: 400% 300%; background-repeat: no-repeat; }
-  .bar { height: 6px; background: #1c2a33; border-radius: 3px; overflow: hidden; margin-top: 2px; }
-  .bar i { display: block; height: 100%; background: #57c785; }
-  .bar.danger i { background: #d07f3f; }
-  #partyFaces { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; padding: 6px 12px 0; }
-  /* 勇者隊シート(1170x658)は上段が肖像カード9枚(y145-331)・下段がちびキャラ。肖像段だけを切り出す */
-  .face { aspect-ratio: 118 / 186; border-radius: 4px; background-image: url("assets/party.png"); background-size: 1009% auto; background-repeat: no-repeat; }
-  #partyNames { font-size: 11px; color: #b9c8c0; line-height: 1.6; padding: 4px 14px 0; }
-  #actions { padding: 8px 12px; display: flex; flex-direction: column; gap: 10px; }
-  #actions .cap { font-size: 13px; color: #d7e5dc; }
-  #log { flex: 1; margin: 4px 12px 14px; background: #070b0f; border: 1px solid #24382e; border-radius: 10px;
-    padding: 10px 12px; font-size: 13px; line-height: 1.7; overflow-y: auto; min-height: 110px; white-space: pre-wrap; }
-  #resultScreen { display: none; position: absolute; inset: 0; z-index: 15; flex-direction: column; align-items: center; background: #0b0f14; padding: 10dvh 24px 0; padding-top: calc(10dvh + env(safe-area-inset-top)); }
-  #resultTitle { font-size: 30px; font-weight: 900; letter-spacing: .04em; text-align: center; }
-  #resultDetail { margin-top: 16px; font-size: 15px; line-height: 1.8; text-align: center; color: #e6f0e9; }
-  #resultBtns { margin-top: auto; margin-bottom: calc(9dvh + env(safe-area-inset-bottom)); width: 100%; display: flex; flex-direction: column; gap: 12px; }
-  .subBtns { display: flex; gap: 8px; padding: 0 12px; }
-  .subBtns .btn { height: 44px; font-size: 13px; }
-  #dungeonMap { margin: 4px 4px 0; }
-  .floorSec { position: relative; margin: 8px 8px 0; padding: 24px 10px 12px; border: 1px solid #2c4638; border-radius: 12px;
-    background: radial-gradient(ellipse at 50% 0%, #14202b 0%, #0b1016 75%); overflow: hidden; }
-  .floorSec .plateBg { position: absolute; left: 3%; right: 3%; top: 30px; bottom: 6px; clip-path: polygon(5% 0, 95% 0, 100% 100%, 0 100%); opacity: .5; }
-  .floorTag { position: absolute; top: 6px; left: 10px; font-size: 11px; font-weight: 800; color: rgba(232,238,242,.55); letter-spacing: .08em; z-index: 2; }
-  .floorGo { position: absolute; top: 4px; right: 8px; z-index: 2; font-size: 11.5px; font-weight: 700; color: #9fe8c0;
-    border: 1px solid #3f6d5a; border-radius: 6px; padding: 3px 8px; background: rgba(16,24,32,.85); cursor: pointer; }
-  .floorRow { position: relative; z-index: 2; display: flex; gap: 8px; justify-content: center; align-items: stretch; }
-  .floorLink { width: 3px; height: 18px; margin: 2px auto 0; background: repeating-linear-gradient(#57c785 0 4px, transparent 4px 7px); }
-  .corridor { flex: none; width: 12px; align-self: center; border-top: 2px dashed #7fb2c9; }
-  .roomCard { position: relative; flex: 1 1 0; max-width: 235px; background: rgba(13,20,27,.95);
-    border: 1px solid #2c4638; border-radius: 10px; padding: 6px; cursor: pointer; }
-  .roomCard.active { border-color: #ffd98a; box-shadow: 0 0 0 1px #ffd98a; }
-  .roomCard.heroHere { box-shadow: 0 0 0 2px #57c785; }
-  .roomCard.active.heroHere { box-shadow: 0 0 0 1px #ffd98a, 0 0 0 3px #57c785; }
-  .roomCard .tile { width: 100%; height: 38px; border-radius: 6px; background-image: url("assets/terrain-tiles.png"); background-size: 400% 300%; background-repeat: no-repeat; }
-  .roomCard .nm { font-size: 12.5px; font-weight: 700; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .roomCard .mt { font-size: 10.5px; color: #b9c8c0; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .roomCard .bar { height: 5px; }
-  .roomCard .objRow { flex-direction: column; flex-wrap: nowrap; gap: 3px; }
-  .roomCard .objChip { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .floorSec.big { padding-top: 26px; }
-  .floorSec.big .roomCard { max-width: 250px; padding: 8px; }
-  .floorSec.big .roomCard .tile { height: 56px; }
-  .floorSec.big .roomCard .nm { font-size: 14px; }
-  .floorSec.big .roomCard .mt { font-size: 11.5px; }
-  .heroBadge { display: inline-block; font-size: 10px; font-weight: 800; color: #06230f; background: #57c785; border-radius: 4px; padding: 1px 5px; margin-left: 4px; }
-  .gem { display: inline-block; width: 9px; height: 9px; border-radius: 2px; transform: rotate(45deg); margin-right: 4px; vertical-align: -1px; }
-  #nodeDetail { margin: 8px 12px 0; background: #131e26; border: 1px solid #2c4638; border-radius: 10px; padding: 10px 12px; }
-  #nodeDetail .nm { font-size: 15px; font-weight: 700; }
-  #nodeDetail .mt { font-size: 12px; color: #b9c8c0; line-height: 1.7; }
-  .mapTabs { display: flex; gap: 8px; padding: 8px 12px 0; }
-  .mapTabs .btn { height: 40px; font-size: 13px; justify-content: center; text-align: center; padding: 0 6px; }
+  .gauge .num { width: 40px; text-align: right; font-weight: 800; flex: none; }
+  .mapTabs { display: flex; gap: 6px; padding: 8px 12px 0; overflow-x: auto; flex: none; scrollbar-width: none; }
+  .mapTabs::-webkit-scrollbar { display: none; }
+  .mapTabs .btn { height: 38px; font-size: 13px; width: auto; flex: none; padding: 0 14px; }
   .mapTabs .btn.on { background: rgba(38,70,54,.95); border-color: #ffd98a; }
-  .objRow { display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
-  .objChip { font-size: 10px; line-height: 1.4; background: #0d141b; border: 1px solid #3f6d5a; border-radius: 4px; padding: 1px 5px; color: #d7e5dc; }
-  .objChip.trap { border-color: #8a5a32; }
-  .objChip.empty { opacity: .45; border-style: dashed; }
-  .crystal { position: absolute; top: 6px; right: 6px; border-radius: 2px; transform: rotate(45deg); box-shadow: 0 0 8px rgba(87,199,133,.8); }
+  #mapScroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 0 10px; }
+  .secHead { padding: 8px 14px 0; font-size: 13px; font-weight: 800; color: #9fe8c0; }
+  /* アイソメトリック床板（2:1 菱形。素材の絵の角度に一致） */
+  .floorBlock { position: relative; margin: 2px auto 0; }
+  .plateWrap { position: relative; margin: 0 auto; cursor: pointer; }
+  .plateWrap svg.plate { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .plateWrap .plateTop { fill: #1c2a33; stroke: #3f6d5a; stroke-width: 1.5; transition: fill .45s, stroke .45s; }
+  .plateWrap .plateSide { fill: #101820; stroke: #274035; stroke-width: 1; transition: fill .45s, opacity .45s; }
+  .plateWrap .plateGrid { stroke: rgba(127,178,201,.20); stroke-width: 1; fill: none; transition: stroke .45s; }
+  .plateWrap .obj { position: absolute; transform: translate(-50%, -100%); pointer-events: none;
+    transition: opacity .45s, filter .45s; filter: drop-shadow(0 3px 3px rgba(0,0,0,.55)); }
+  .plateWrap .obj.front { z-index: 5; } .plateWrap .obj.back { z-index: 2; } .plateWrap .obj.mid { z-index: 3; }
+  .plateWrap .heroObj { z-index: 8; transition: left .55s, top .55s, opacity .45s; }
+  .plateWrap .ring { position: absolute; transform: translate(-50%, -50%); border: 2px solid #ffd98a; border-radius: 50%;
+    pointer-events: none; z-index: 4; box-shadow: 0 0 10px rgba(255,217,138,.55); }
+  .plateWrap .routeMark { position: absolute; transform: translate(-50%, -50%); border: 2px dashed rgba(87,199,133,.85);
+    border-radius: 50%; pointer-events: none; z-index: 1; }
+  .plateWrap .emptySlot { position: absolute; transform: translate(-50%, -50%) rotate(45deg) scaleY(.5);
+    border: 2px dashed rgba(232,238,242,.4); pointer-events: none; z-index: 1; }
+  .plateWrap .flash { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; z-index: 9;
+    background: radial-gradient(circle, rgba(255,120,90,.75), rgba(255,120,90,0) 70%); opacity: 0; }
+  .plateWrap .flash.on { opacity: 1; transition: opacity .12s; }
+  /* ワイヤーフレーム透過（階層切り替え演出） */
+  .plateWrap.wire .plateTop { fill: rgba(87,199,133,.05); stroke: #57c785; stroke-dasharray: 5 4; }
+  .plateWrap.wire .plateSide { fill: rgba(87,199,133,.03); opacity: .5; }
+  .plateWrap.wire .plateGrid { stroke: rgba(87,199,133,.55); }
+  .plateWrap.wire .obj { opacity: .22; filter: grayscale(70%); }
+  .plateWrap.wire .ring, .plateWrap.wire .routeMark, .plateWrap.wire .emptySlot { opacity: .25; }
+  /* 崩落演出 */
+  .floorBlock.collapse { transition: transform 1.1s ease-in, opacity 1.1s; transform: translateY(46px) rotate(2.5deg); opacity: .25; }
+  .floorTag { position: absolute; left: 6px; top: 2px; z-index: 6; font-size: 11px; font-weight: 800; letter-spacing: .06em;
+    color: #9fe8c0; background: rgba(13,20,27,.88); border: 1px solid #2c4638; border-radius: 6px; padding: 2px 7px; pointer-events: none; }
+  .pillRow { display: flex; gap: 6px; justify-content: center; padding: 3px 10px 0; flex-wrap: wrap; }
+  .pill { font-size: 11px; line-height: 1.5; background: rgba(13,20,27,.95); border: 1px solid #2c4638; border-radius: 999px;
+    padding: 2px 10px; cursor: pointer; white-space: nowrap; }
+  .pill.sel { border-color: #ffd98a; color: #ffd98a; }
+  .pill .route { color: #57c785; font-weight: 800; }
+  .spr { background-size: 400% 300%; background-repeat: no-repeat; aspect-ratio: 1; }
+  /* 下部シート: パレット＋情報パネル */
+  #sheet { flex: none; background: #0d141b; border-top: 1px solid #274035; padding: 6px 10px 4px; }
+  .toolRow { display: flex; gap: 6px; align-items: center; }
+  .toolRow .btn { height: 36px; font-size: 13px; width: auto; flex: 1; }
+  .toolRow .btn.on { background: rgba(38,70,54,.95); border-color: #ffd98a; }
+  #palette { display: none; margin-top: 6px; max-height: 150px; overflow-y: auto; }
+  .palSec { font-size: 11px; font-weight: 800; color: #9fe8c0; margin: 6px 2px 3px; }
+  .palGrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  .palItem { background: #131e26; border: 1px solid #2c4638; border-radius: 8px; padding: 3px 2px 2px; cursor: pointer; text-align: center; }
+  .palItem.sel { border-color: #ffd98a; background: #1d2a20; }
+  .palItem .spr { width: 40px; margin: 0 auto; }
+  .palItem .nm { font-size: 10px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .palItem .cost { font-size: 10px; color: #9fe8c0; font-weight: 700; }
+  .palItem.cant .cost { color: #d05a4d; }
+  #infoPanel { margin-top: 6px; background: #131e26; border: 1px solid #2c4638; border-radius: 10px; padding: 7px 10px; min-height: 54px; }
+  #infoPanel .nm { font-size: 13.5px; font-weight: 700; }
+  #infoPanel .mt { font-size: 11.5px; color: #b9c8c0; line-height: 1.6; }
+  #infoPanel .infer { font-size: 11.5px; color: #9fe8c0; line-height: 1.6; }
+  #actionBar { flex: none; display: flex; gap: 6px; padding: 6px 10px 0; }
+  #actionBar .btn { height: 50px; font-size: 14px; }
+  #marchBtn { flex: 1.6; background: rgba(38,70,54,.95); border-color: #57c785; font-size: 16px; }
+  #undoBtn, #toTitleBtn { flex: 1; }
+  #log { flex: none; height: 76px; margin: 6px 10px calc(8px + env(safe-area-inset-bottom)); background: #070b0f;
+    border: 1px solid #24382e; border-radius: 10px; padding: 7px 10px; font-size: 12px; line-height: 1.6;
+    overflow-y: auto; white-space: pre-wrap; }
+  #partyFaces { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; padding: 6px 12px 0; }
+  .face { aspect-ratio: 118 / 186; border-radius: 4px; background-image: url("assets/party.png");
+    background-size: 1009% auto; background-repeat: no-repeat; }
+  /* 結果画面 */
+  #resultScreen { display: none; position: absolute; inset: 0; z-index: 15; flex-direction: column; align-items: center;
+    background: #0b0f14; padding: calc(8dvh + env(safe-area-inset-top)) 24px 0; overflow-y: auto; }
+  #resultTitle { font-size: 30px; font-weight: 900; letter-spacing: .04em; text-align: center; }
+  #resultDetail { margin-top: 14px; font-size: 15px; line-height: 1.8; text-align: center; color: #e6f0e9; }
+  #resultParty { width: 100%; margin-top: 16px; }
+  #resultBtns { margin-top: auto; margin-bottom: calc(6dvh + env(safe-area-inset-bottom)); width: 100%;
+    display: flex; flex-direction: column; gap: 12px; padding-top: 18px; }
   .wipeMsg { font-size: 14px; color: #ffd98a; text-align: center; line-height: 1.6; }
   #wipeDialog { position: absolute; inset: 0; z-index: 40; background: rgba(0,0,0,.62); display: none; align-items: center; justify-content: center; }
-  .wipeCard { width: 84%; background: #101820; border: 1px solid #3f6d5a; border-radius: 12px; padding: 20px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .wipeCard { width: 84%; background: #101820; border: 1px solid #3f6d5a; border-radius: 12px; padding: 20px 16px 16px;
+    display: flex; flex-direction: column; gap: 12px; }
 </style>
 </head>
 <body>
 <div id="app">
   <div id="titleScreen">
     <img class="logo" src="assets/logo.jpg" alt="FEED THE DARK ― No Hero Leaves">
-    <div class="mission">餌場の魔素で魔物を育て、罠で迎え撃つ。<br>勇者隊を、誰一人帰すな。</div>
+    <div class="mission">魔素で魔物を育て、罠を貼り、コアを守れ。<br>勇者隊を3隊退ければ、人間側は諦める。</div>
     <div id="titleBtns">
-      <button class="btn" id="tapStartBtn">Tap to Start</button>
-      <button class="btn" id="newGameBtn" style="display:none">はじめから</button>
+      <button class="btn" id="newGameBtn">はじめから</button>
       <button class="btn" id="continueBtn" style="display:none">つづきから</button>
     </div>
   </div>
@@ -126,43 +141,41 @@
   <div id="gameScreen">
     <div id="stageHead">
       <button id="muteBtn" title="効果音 ON/OFF">♪</button>
-      <div id="turnTitle">手番 1</div>
+      <div id="turnTitle"></div>
       <div id="turnSub"></div>
     </div>
-    <div id="gameMain">
     <div class="gauge" id="gStamina"><span class="lbl">勇者隊の体力</span><span class="track"><span class="fill" id="staminaFill"></span></span><span class="num" id="staminaNum">1.00</span></div>
-    <div id="alerts"></div>
-    <div class="mapTabs" id="mapTabs">
-      <button class="btn on" data-view="overview">天空の眼</button>
-      <button class="btn" data-view="1">B1F</button>
-      <button class="btn" data-view="2">B2F</button>
-      <button class="btn" data-view="3">B3F</button>
+    <div class="mapTabs" id="mapTabs"></div>
+    <div id="mapScroll">
+      <div class="secHead" id="mapHead"></div>
+      <div id="dungeonMap"></div>
+      <div id="partyBlock">
+        <div class="secHead">勇者隊（9名）</div>
+        <div id="partyFaces"></div>
+        <div id="partyInfer" style="font-size:12px;color:#b9c8c0;line-height:1.7;padding:4px 14px 2px"></div>
+      </div>
     </div>
-    <div class="secHead" id="mapHead">天空の眼 ― 上層から下層まで見渡す</div>
-    <div id="dungeonMap"></div>
-    <div id="nodeDetail"></div>
-    <div class="secHead">勇者隊（9名）</div>
-    <div id="partyFaces"></div>
-    <div id="partyNames"></div>
-    <div id="partyInfer" style="font-size:12px;color:#b9c8c0;line-height:1.7;padding:4px 14px 0"></div>
-    <div id="actions">
-      <div class="cap">設計アクション（対象ノードに適用されます）</div>
-      <div id="actionBtns" style="display:flex;flex-direction:column;gap:10px"></div>
+    <div id="sheet">
+      <div class="toolRow" id="toolRow" style="display:none">
+        <button class="btn on" id="toolPlace">置く</button>
+        <button class="btn" id="toolTidy">整える</button>
+      </div>
+      <div id="palette"></div>
+      <div id="infoPanel"></div>
     </div>
-    <div class="subBtns">
-      <button class="btn" id="toTitleBtn">タイトルへ戻る</button>
-      <button class="btn" id="restartBtn">最初からやり直す</button>
+    <div id="actionBar">
+      <button class="btn" id="undoBtn">戻す</button>
+      <button class="btn" id="marchBtn">勇者隊を迎え撃つ</button>
+      <button class="btn" id="toTitleBtn">タイトル</button>
     </div>
     <div id="log"></div>
-    </div>
   </div>
 
   <div id="resultScreen">
     <div id="resultTitle"></div>
     <div id="resultDetail"></div>
-    <div id="resultBtns">
-      <button class="btn" id="againBtn">もう一度潜らせる</button>
-    </div>
+    <div id="resultParty"></div>
+    <div id="resultBtns"></div>
   </div>
   <div id="wipeDialog">
     <div class="wipeCard">
@@ -171,7 +184,7 @@
       <button class="btn" id="wipeCancelBtn">やめる</button>
     </div>
   </div>
-  <div class="ver">v0.4.2</div>
+  <div class="ver">v1.0.0</div>
 </div>
 
 <script src="nono-sfx.js"></script>
@@ -183,6 +196,7 @@
   SFX_FILES.back = ["back_001.mp3"];
   SFX_FILES.drop = ["drop_001.mp3"];
 </script>
+<script src="core-art.js"></script>
 <script src="engine.js"></script>
 <script>
 "use strict";
@@ -190,6 +204,7 @@ const E = window.FeedTheDarkEngine;
 const $ = (id) => document.getElementById(id);
 const MUTE_KEY = "feed_the_dark_sfx_muted_v1";
 
+/* ---------- 音（効果音のみ・BGMなし。AudioContext はタップ内で生成） ---------- */
 let AC = null, master = null, audioReady = false;
 let muted = false;
 try { muted = localStorage.getItem(MUTE_KEY) === "1"; } catch (e) {}
@@ -208,43 +223,482 @@ function initAudio() {
 function playSfx(name) { if (!muted) sfx(name); }
 function refreshMuteBtn() { $("muteBtn").textContent = muted ? "―" : "♪"; }
 
-let engine = null;
-let mapView = "overview";
+/* ---------- セーブ（新形式 v2。旧 v1 は破棄） ---------- */
+try { localStorage.removeItem(E.OLD_SAVE_KEY); } catch (e) {}
+let state = null;
 function saveGame() {
-  if (!engine) return;
-  try { localStorage.setItem(E.SAVE_KEY, JSON.stringify(engine.state)); } catch (e) {}
+  if (!state) return;
+  try { localStorage.setItem(E.SAVE_KEY, JSON.stringify(E.serialize(state))); } catch (e) {}
 }
 function loadSave() {
   try {
     const raw = localStorage.getItem(E.SAVE_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw);
-    if (!s || s.appId !== "feed_the_dark" || !s.doc || !Array.isArray(s.doc.nodes)) return null;
-    if (Array.isArray(s.logs)) s.logs = s.logs.map(migrateLogText);
+    if (!E.isValidSave(s)) return null;
+    s.undoStack = [];
     return s;
   } catch (e) { return null; }
 }
-function migrateLogText(t) {
-  if (typeof t !== "string") return t;
-  let out = t;
-  Object.keys(MONSTER_JA).forEach((k) => { out = out.split(k).join(MONSTER_JA[k]); });
-  Object.keys(TRAP_JA).forEach((k) => { out = out.split(k).join(TRAP_JA[k]); });
-  out = out.split("heroStamina").join("勇者隊の体力");
-  out = out.split("danger").join("危険度");
-  out = out.split("feed").join("魔素");
-  out = out.replace(/stage_(\d)/g, "段階$1");
-  return out;
-}
 function clearSave() { try { localStorage.removeItem(E.SAVE_KEY); } catch (e) {} }
-function adoptState(state) {
-  engine = { state: state };
-  render();
-  if (state.status === "finished") showResult(); else showGame();
+
+/* ---------- 素材シート切り出し表（4列×3行） ---------- */
+const SHEET = {
+  tm: "assets/traps-monsters.png", t2: "assets/traps-2.png", m2: "assets/monsters-2.png",
+  fi: "assets/feed-status-icons.png", tt: "assets/terrain-tiles.png", party: "assets/party.png"
+};
+function spr(sheet, col, row, cls, style) {
+  return '<div class="spr ' + (cls || "") + '" style="background-image:url(' + SHEET[sheet] +
+    ');background-position:' + (col * 100 / 3) + '% ' + (row * 50) + '%;' + (style || "") + '"></div>';
 }
+const TRAP_SPR = { dart_wall: ["tm", 1, 0], floor_spikes: ["tm", 0, 0], pitfall_spikes: ["tm", 2, 0], frost_rune: ["tm", 3, 0] };
+const MON_SPR = {
+  goblin: [["tm", 0, 1], ["m2", 0, 0], ["m2", 0, 0]],
+  orc:    [["tm", 2, 1], ["m2", 1, 1], ["m2", 2, 1]],
+  mimic:  [["m2", 3, 0], ["tm", 3, 1], ["m2", 3, 1]],
+  lich:   [["tm", 0, 2], ["m2", 0, 2], ["m2", 0, 2]]
+};
+const SUMMON_SPR = { dragon: ["m2", 1, 2], demon: ["m2", 2, 2], golem: ["m2", 3, 2] };
+const CRYSTAL_SPR = { depleted: ["fi", 3, 0], stage_1: ["fi", 0, 0], stage_2: ["fi", 1, 0], stage_3: ["fi", 2, 0] };
+const DECOR_SPR = {
+  torch: ["tt", 1, 2], rock: ["tt", 3, 0], fence: ["tt", 0, 2], magic_circle: ["tt", 2, 2],
+  gate: ["tt", 2, 0], door: ["tt", 3, 2], stairs: ["tt", 1, 0], water: ["tt", 0, 1],
+  lava: ["tt", 1, 1], swamp: ["tt", 2, 1]
+};
+function monsterSpr(room, sizePx) {
+  const big = (!room.summoned && room.stage === 3 && (room.family === "goblin" || room.family === "lich"));
+  const s = room.summoned ? SUMMON_SPR[room.summoned] : MON_SPR[room.family][room.stage - 1];
+  const px = Math.round(sizePx * (big ? 1.22 : 1) * (room.summoned ? 1.12 : 1));
+  const filter = (!room.summoned && room.family === "lich" && room.stage === 3)
+    ? "filter:hue-rotate(35deg) saturate(1.35) drop-shadow(0 3px 3px rgba(0,0,0,.55));" : "";
+  return spr(s[0], s[1], s[2], "", "width:" + px + "px;" + filter);
+}
+function trapSpr(trapId, sizePx) {
+  const s = TRAP_SPR[trapId];
+  return spr(s[0], s[1], s[2], "", "width:" + sizePx + "px;");
+}
+function crystalSpr(feed, sizePx) {
+  const s = CRYSTAL_SPR[E.crystalStageFor(feed)];
+  return spr(s[0], s[1], s[2], "", "width:" + sizePx + "px;");
+}
+function decorSpr(decorId, sizePx) {
+  const s = DECOR_SPR[decorId];
+  return spr(s[0], s[1], s[2], "", "width:" + sizePx + "px;");
+}
+/* 勇者隊ちびキャラ（party.png 下段 y381-520、先頭の指揮官） */
+function heroSpr(sizePx) {
+  return '<div style="width:' + sizePx + 'px;aspect-ratio:116/139;background-image:url(' + SHEET.party +
+    ');background-size:1009% auto;background-repeat:no-repeat;background-position:2.2% 73.4%"></div>';
+}
+function facePos(i) { return (2.0 + i * 11.96) + "% 30.5%"; }
+
+/* ---------- パレット定義（MAGI topos 型・素材少なめ） ---------- */
+const PALETTE = [
+  { sec: "罠", items: Object.keys(E.TRAP_CATALOG).map((t) => ({
+      kind: "trap", arg: t, name: E.TRAP_JA[t], cost: E.BALANCE.trapCost[t],
+      spr: () => trapSpr(t, 40),
+      desc: "危険度 " + E.TRAP_CATALOG[t].toFixed(2) + " の罠。入った勇者隊にダメージ。同じ罠は学習で効きが鈍る。" })) },
+  { sec: "餌場・育成", items: [
+    { kind: "feed", name: "魔素を与える", cost: 1, spr: () => crystalSpr(0.75, 40),
+      desc: "部屋の魔素 +0.30。結晶が育ち、勇者隊には毒が濃くなる（魔素0.6以上は濃い毒）。" },
+    { kind: "evolve", name: "進化させる", cost: E.BALANCE.evolveCost, spr: () => spr("fi", 0, 1, "", "width:40px;"),
+      desc: "魔物を次の段階へ進化（魔素 -0.35）。戦闘力が上がる。魔素が枯渇した部屋では不可。" } ] },
+  { sec: "召喚（魔素が満ちた部屋のみ）", items: Object.keys(E.SUMMONS).map((s) => ({
+      kind: "summon", arg: s, name: E.SUMMONS[s].name, cost: E.BALANCE.summonCost,
+      spr: () => { const v = SUMMON_SPR[s]; return spr(v[0], v[1], v[2], "", "width:40px;"); },
+      desc: E.SUMMONS[s].desc + " 召喚後、部屋の魔素は " + E.BALANCE.summonFeedAfter.toFixed(1) + " まで落ちる。" })) },
+  { sec: "飾り（箱庭）", items: Object.keys(E.DECORS).map((d) => ({
+      kind: "decor", arg: d, name: E.DECORS[d], cost: 0,
+      spr: () => decorSpr(d, 40), desc: "箱庭の飾り。置いても数値は変わらない。" })) }
+];
+let mapView = "overview";       // "overview" | floor number
+let tool = "place";             // "place" | "tidy"
+let selectedMat = null;         // palette item
+let selectedRoomId = null;
+let marching = false;
+const pct = (x) => Math.round(x * 100) + "%";
+
+/* ---------- アイソメトリック床板の描画 ---------- */
+function plateSVG(w, h) {
+  const t = Math.max(7, h * 0.09); // 板の厚み
+  const grid = [];
+  for (let i = 1; i < 4; i++) {
+    const a = i / 4;
+    // 菱形の辺に平行な格子線（菱形の内側に収まる端点）
+    grid.push('<line x1="' + (w / 2 * (1 - a)) + '" y1="' + (a * h / 2) + '" x2="' + (w - a * w / 2) + '" y2="' + (h / 2 * (1 + a)) + '"/>');
+    grid.push('<line x1="' + (w / 2 * (1 + a)) + '" y1="' + (a * h / 2) + '" x2="' + (a * w / 2) + '" y2="' + (h / 2 * (1 + a)) + '"/>');
+  }
+  return '<svg class="plate" viewBox="0 0 ' + w + ' ' + (h + t) + '" preserveAspectRatio="none">' +
+    '<polygon class="plateSide" points="0,' + (h / 2) + ' ' + (w / 2) + ',' + h + ' ' + (w / 2) + ',' + (h + t) + ' 0,' + (h / 2 + t) + '"/>' +
+    '<polygon class="plateSide" points="' + w + ',' + (h / 2) + ' ' + (w / 2) + ',' + h + ' ' + (w / 2) + ',' + (h + t) + ' ' + w + ',' + (h / 2 + t) + '"/>' +
+    '<polygon class="plateTop" points="' + (w / 2) + ',0 ' + w + ',' + (h / 2) + ' ' + (w / 2) + ',' + h + ' 0,' + (h / 2) + '"/>' +
+    '<g class="plateGrid">' + grid.join("") + '</g></svg>';
+}
+/* 部屋のオブジェクト一式を床板上のアンカー (ax, ay) に立てる */
+function roomObjects(room, ax, ay, scale, opts) {
+  opts = opts || {};
+  const u = scale; // 基準サイズ
+  let html = "";
+  if (opts.route) html += '<div class="routeMark" style="left:' + ax + '%;top:' + ay + '%;width:' + (u * 1.9) + 'px;height:' + (u * 0.95) + 'px"></div>';
+  if (opts.selected) html += '<div class="ring" style="left:' + ax + '%;top:' + ay + '%;width:' + (u * 2.1) + 'px;height:' + (u * 1.05) + 'px"></div>';
+  if (room.decor) html += '<div class="obj back" style="left:' + (ax + 13) + '%;top:' + (ay - 6) + '%">' + decorSpr(room.decor, Math.round(u * 0.95)) + '</div>';
+  if (room.isCore) {
+    html += '<div class="obj back" style="left:' + ax + '%;top:' + (ay + 7) + '%"><img src="' + window.CORE_ART +
+      '" alt="ダンジョン・コア" style="width:' + Math.round(u * 2.2) + 'px;display:block"></div>';
+  }
+  html += '<div class="obj mid" style="left:' + (ax - 11) + '%;top:' + (ay + 2) + '%">' + crystalSpr(room.feed, Math.round(u * 0.8)) + '</div>';
+  html += '<div class="obj mid" style="left:' + (ax + (room.isCore ? 16 : 6)) + '%;top:' + (ay + 3) + '%">' + monsterSpr(room, Math.round(u * 1.15)) + '</div>';
+  if (room.trap) {
+    html += '<div class="obj front" style="left:' + ax + '%;top:' + (ay + 16) + '%">' + trapSpr(room.trap, Math.round(u * 1.05)) + '</div>';
+  } else if (opts.showSlot) {
+    html += '<div class="emptySlot" style="left:' + ax + '%;top:' + (ay + 13) + '%;width:' + Math.round(u * 0.85) + 'px;height:' + Math.round(u * 0.85) + 'px"></div>';
+  }
+  if (opts.hero) {
+    html += '<div class="obj heroObj" data-hero="1" style="left:' + (ax - 16) + '%;top:' + (ay + 12) + '%">' + heroSpr(Math.round(u * 0.85)) + '</div>';
+  }
+  html += '<div class="flash" data-flash="' + room.id + '" style="left:' + ax + '%;top:' + (ay + 4) + '%;width:' + (u * 2.2) + 'px;height:' + (u * 1.4) + 'px"></div>';
+  return html;
+}
+function roomAnchors(rooms) {
+  if (rooms.length === 1) return [{ x: 50, y: 44 }];
+  return [{ x: 27, y: 50 }, { x: 73, y: 50 }];
+}
+function overviewPlateW() {
+  const vw = Math.min(window.innerWidth, 480);
+  if (state.floors <= 3) return Math.min(vw - 36, 360);
+  if (state.floors <= 5) return Math.min(vw - 60, 320);
+  return Math.min(vw - 110, 270);
+}
+function renderOverview() {
+  const route = new Set(E.predictRoute(state));
+  const w = overviewPlateW(), h = w / 2, t = Math.max(7, h * 0.09);
+  const u = w / 7.2;
+  let html = "";
+  for (let f = 1; f <= state.floors; f++) {
+    const rooms = E.roomsOnFloor(state, f);
+    const anchors = roomAnchors(rooms);
+    let objs = "";
+    rooms.forEach((room, i) => {
+      objs += roomObjects(room, anchors[i].x, anchors[i].y, u, {
+        route: route.has(room.id), selected: room.id === selectedRoomId,
+        hero: marching && state.heroRoomId === room.id
+      });
+    });
+    const pills = rooms.map((room) => {
+      const inf = E.inferNode(state, room, 1.0);
+      return '<span class="pill' + (room.id === selectedRoomId ? " sel" : "") + '" data-room="' + room.id + '">' +
+        (route.has(room.id) ? '<span class="route">予想進路</span> ' : "") +
+        room.name + "／突破 " + pct(inf.breakthrough) + "／" + E.crystalJa(E.crystalStageFor(room.feed)) + "</span>";
+    }).join("");
+    html += '<div class="floorBlock" data-floorblock="' + f + '">' +
+      '<div class="plateWrap" data-plate="' + f + '" style="width:' + w + 'px;height:' + (h + t) + 'px">' +
+      plateSVG(w, h) + '<span class="floorTag">B' + f + "F</span>" + objs + "</div>" +
+      '<div class="pillRow">' + pills + "</div></div>";
+  }
+  $("dungeonMap").innerHTML = html;
+  document.querySelectorAll("[data-plate]").forEach((el) => {
+    el.addEventListener("click", () => { if (!marching) switchView(Number(el.dataset.plate)); });
+  });
+  document.querySelectorAll("[data-room]").forEach((el) => {
+    el.addEventListener("click", () => {
+      initAudio(); selectedRoomId = el.dataset.room; playSfx("click"); render();
+    });
+  });
+}
+function renderFloor(floor) {
+  const route = new Set(E.predictRoute(state));
+  const vw = Math.min(window.innerWidth, 480);
+  const w = vw - 24, h = w / 2, t = Math.max(7, h * 0.09);
+  const u = w / 5.4;
+  const rooms = E.roomsOnFloor(state, floor);
+  const anchors = roomAnchors(rooms);
+  let objs = "";
+  rooms.forEach((room, i) => {
+    objs += roomObjects(room, anchors[i].x, anchors[i].y, u, {
+      route: route.has(room.id), selected: room.id === selectedRoomId, showSlot: true,
+      hero: marching && state.heroRoomId === room.id
+    });
+  });
+  const pills = rooms.map((room) => {
+    const inf = E.inferNode(state, room, 1.0);
+    return '<span class="pill' + (room.id === selectedRoomId ? " sel" : "") + '" data-room="' + room.id + '">' +
+      (route.has(room.id) ? '<span class="route">予想進路</span> ' : "") +
+      room.name + "／" + E.monsterNameOf(room) + "／突破 " + pct(inf.breakthrough) + "</span>";
+  }).join("");
+  $("dungeonMap").innerHTML =
+    '<div class="floorBlock" data-floorblock="' + floor + '" style="padding-top:58px">' +
+    '<div class="plateWrap" id="floorPlate" style="width:' + w + 'px;height:' + (h + t) + 'px">' +
+    plateSVG(w, h) + '<span class="floorTag">B' + floor + "F</span>" + objs + "</div>" +
+    '<div class="pillRow">' + pills + "</div></div>";
+  // 盤面タップ: 最寄りの部屋アンカーを選んで素材を適用
+  $("floorPlate").addEventListener("click", (ev) => {
+    if (marching) return;
+    initAudio();
+    const rect = ev.currentTarget.getBoundingClientRect();
+    const px = (ev.clientX - rect.left) / rect.width * 100;
+    let best = rooms[0], bestD = 1e9;
+    rooms.forEach((room, i) => {
+      const d = Math.abs(px - anchors[i].x);
+      if (d < bestD) { bestD = d; best = room; }
+    });
+    onRoomTap(best.id);
+  });
+  document.querySelectorAll("[data-room]").forEach((el) => {
+    el.addEventListener("click", () => onRoomTap(el.dataset.room));
+  });
+}
+</script>
+<script>
+"use strict";
+/* ---------- パレット・情報パネル ---------- */
+function renderPalette() {
+  const show = mapView !== "overview" && !marching;
+  $("toolRow").style.display = show ? "flex" : "none";
+  $("palette").style.display = show ? "block" : "none";
+  $("toolPlace").classList.toggle("on", tool === "place");
+  $("toolTidy").classList.toggle("on", tool === "tidy");
+  if (!show) return;
+  if (tool === "tidy") {
+    $("palette").innerHTML = '<div class="palSec">整える</div><div style="font-size:12px;color:#b9c8c0;line-height:1.6;padding:2px">' +
+      "部屋をタップすると、罠（代償の半分が戻る）→飾りの順に取り除きます。</div>";
+    return;
+  }
+  $("palette").innerHTML = PALETTE.map((sec) =>
+    '<div class="palSec">' + sec.sec + '</div><div class="palGrid">' +
+    sec.items.map((it) => {
+      const sel = selectedMat === it;
+      const cant = it.cost > state.stock;
+      return '<div class="palItem' + (sel ? " sel" : "") + (cant ? " cant" : "") + '" data-mat="' +
+        it.kind + ":" + (it.arg || "") + '">' + it.spr() +
+        '<div class="nm">' + it.name + '</div><div class="cost">' +
+        (it.cost === 0 ? "無料" : "魔素 " + it.cost) + "</div></div>";
+    }).join("") + "</div>").join("");
+  document.querySelectorAll("[data-mat]").forEach((el) => {
+    el.addEventListener("click", () => {
+      initAudio();
+      const [kind, arg] = el.dataset.mat.split(":");
+      for (const sec of PALETTE) for (const it of sec.items) {
+        if (it.kind === kind && (it.arg || "") === arg) selectedMat = it;
+      }
+      playSfx("click"); render();
+    });
+  });
+}
+function roomInfoHTML(room) {
+  const inf = E.inferNode(state, room, 1.0);
+  const verdict = inf.heroWin >= 0.6 ? "戦闘は勇者側有利" : inf.heroWin >= 0.45 ? "戦闘は互角" : "戦闘は魔物側有利";
+  const know = room.trap ? (state.knowledge.trapKnow[room.trap] || 0) : 0;
+  return '<div class="nm">' + E.roomLabel(room) + (room.isCore ? "（コア）" : "") + "</div>" +
+    '<div class="mt">魔物 ' + E.monsterNameOf(room) +
+    (room.summoned ? "（召喚）" : "（段階" + room.stage + "）") +
+    "／罠 " + (room.trap ? E.TRAP_JA[room.trap] + (know ? "（学習 知識" + know + "）" : "") : "なし") +
+    "／魔素 " + room.feed.toFixed(2) + "（" + E.crystalJa(E.crystalStageFor(room.feed)) + "）" +
+    "／危険度 " + E.dangerOf(room).toFixed(2) + "</div>" +
+    '<div class="infer">天空の眼の推論 ― 突破確率 ' + pct(inf.breakthrough) + "／罠回避 " + pct(inf.trapEvade) +
+    "／" + verdict + "／想定消耗 " + inf.drain.toFixed(2) + "</div>";
+}
+function renderInfo() {
+  const room = selectedRoomId ? E.getRoom(state, selectedRoomId) : null;
+  if (mapView !== "overview" && tool === "place" && selectedMat) {
+    $("infoPanel").innerHTML = '<div class="nm">' + selectedMat.name +
+      (selectedMat.cost ? "（魔素ストック " + selectedMat.cost + "）" : "（無料）") + "</div>" +
+      '<div class="mt">' + selectedMat.desc + " 部屋をタップして置きます。</div>" +
+      (room ? '<div class="infer">選択中の部屋: ' + E.roomLabel(room) + "</div>" : "");
+    return;
+  }
+  if (room) { $("infoPanel").innerHTML = roomInfoHTML(room); return; }
+  const pi = E.inferParty(state);
+  $("infoPanel").innerHTML = '<div class="nm">天空の眼</div><div class="mt">' +
+    "階の床板をタップすると、その階の設計マップが開きます。部屋の札をタップすると詳細と推論が出ます。</div>" +
+    '<div class="infer">勇者隊の推定戦力：脅威度「' + E.threatGrade(pi.threat) + "」（突破力 " + pct(pi.breakthrough) + "）</div>";
+}
+function renderParty() {
+  $("partyFaces").innerHTML = E.HERO_ROSTER.map((h, i) =>
+    '<div class="face" style="background-position:' + facePos(i) + '" title="' + h.name + '"></div>').join("");
+  const pi = E.inferParty(state);
+  const k = state.knowledge.trapKnow;
+  const learned = Object.keys(k).filter((t) => k[t] > 0)
+    .map((t) => E.TRAP_JA[t] + " 知識" + k[t]).join("／");
+  $("partyInfer").textContent = "天空の眼の推論 ― 勇者隊の推定戦力：脅威度「" + E.threatGrade(pi.threat) +
+    "」（突破力 " + pct(pi.breakthrough) + "）。体力は毎隊 1.00 で変わらないが、" +
+    (learned ? "学習した知識（" + learned + "）で罠を見切り、進路も賢くなる。" : "まだ何も学んでいない。");
+}
+
+/* ---------- ヘッダー・タブ・全体描画 ---------- */
+let marchHead = null; // 進軍アニメ中は開始時点の表示を保つ
+function renderHead() {
+  const lv = E.LEVELS[state.levelIdx];
+  const hd = marching && marchHead ? marchHead : state;
+  $("turnTitle").textContent = lv.name + "（" + lv.floors + "層）― 第" + hd.partyNo + "隊";
+  $("turnSub").textContent = "退けた隊 " + hd.partiesRepelled + "／" + E.BALANCE.partiesToClear +
+    "（3隊で人間側が諦める）／魔素ストック " + hd.stock +
+    (marching ? "／進軍中" : "／整備中（手番外）");
+  const st = marching ? state.heroStamina : 1.0;
+  $("staminaNum").textContent = st.toFixed(2);
+  $("staminaFill").style.width = Math.round(st * 100) + "%";
+  $("gStamina").className = "gauge" + (st <= 0.25 ? " bad" : st <= 0.5 ? " warn" : "");
+  let tabs = '<button class="btn' + (mapView === "overview" ? " on" : "") + '" data-view="overview">天空の眼</button>';
+  for (let f = 1; f <= state.floors; f++) {
+    tabs += '<button class="btn' + (mapView === f ? " on" : "") + '" data-view="' + f + '">B' + f + "F</button>";
+  }
+  $("mapTabs").innerHTML = tabs;
+  document.querySelectorAll("#mapTabs [data-view]").forEach((b) => {
+    b.addEventListener("click", () => {
+      if (marching) return;
+      switchView(b.dataset.view === "overview" ? "overview" : Number(b.dataset.view));
+    });
+  });
+  $("mapHead").textContent = mapView === "overview"
+    ? "天空の眼 ― 全層見渡し（予想進路つき）"
+    : "B" + mapView + "F 設計マップ ― 素材を選んで部屋をタップ";
+  $("undoBtn").classList.toggle("disabled", marching || !state.undoStack.length);
+  $("marchBtn").classList.toggle("disabled", marching);
+  refreshMuteBtn();
+}
+function render() {
+  if (!state) return;
+  renderHead();
+  if (mapView === "overview") renderOverview(); else renderFloor(mapView);
+  renderPalette();
+  renderInfo();
+  renderParty();
+  $("log").textContent = state.logs.slice(-80).join("\n");
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+/* ---------- 階層切り替え（ワイヤーフレーム透過演出） ---------- */
+let switching = false;
+function switchView(next) {
+  initAudio();
+  if (switching || next === mapView) return;
+  switching = true;
+  playSfx("click");
+  // 現在の床板をすべてワイヤーフレーム透過にする
+  document.querySelectorAll(".plateWrap").forEach((el) => el.classList.add("wire"));
+  setTimeout(() => {
+    mapView = next;
+    if (next !== "overview") {
+      const rooms = E.roomsOnFloor(state, next);
+      if (!selectedRoomId || !rooms.some((r) => r.id === selectedRoomId)) selectedRoomId = rooms[0].id;
+    }
+    render();
+    // 選んだ階はワイヤーフレームから実体化する
+    const plates = document.querySelectorAll(".plateWrap");
+    plates.forEach((el) => el.classList.add("wire"));
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      plates.forEach((el) => el.classList.remove("wire"));
+      setTimeout(() => { switching = false; }, 460);
+    }));
+  }, 460);
+}
+
+/* ---------- 整備の適用 ---------- */
+function failReason(r) {
+  const map = {
+    stock: "魔素ストックが足りません。", same: "すでに置かれています。",
+    feed_depleted: "魔素が枯渇した部屋では進化できません。",
+    feed_not_full: "召喚は魔素が満ちた部屋（結晶段階3）でのみ可能です。",
+    max_stage: "すでに最終段階です。", summoned: "召喚した個体は進化しません。",
+    cap: "魔素はこれ以上入りません。", no_trap: "罠がありません。"
+  };
+  return map[r.reason] || "できませんでした。";
+}
+function onRoomTap(roomId) {
+  if (marching) return;
+  initAudio();
+  selectedRoomId = roomId;
+  if (mapView === "overview") { playSfx("click"); render(); return; }
+  let r = null;
+  if (tool === "tidy") {
+    const room = E.getRoom(state, roomId);
+    if (room.trap) r = E.removeTrap(state, roomId);
+    else if (room.decor) r = E.setDecor(state, roomId, null);
+    else { playSfx("click"); render(); return; }
+  } else if (selectedMat) {
+    const m = selectedMat;
+    if (m.kind === "trap") r = E.placeTrap(state, roomId, m.arg);
+    else if (m.kind === "feed") r = E.feedRoom(state, roomId);
+    else if (m.kind === "evolve") r = E.evolveRoom(state, roomId);
+    else if (m.kind === "summon") r = E.summonRoom(state, roomId, m.arg);
+    else if (m.kind === "decor") r = E.setDecor(state, roomId, m.arg);
+  } else { playSfx("click"); render(); return; }
+  if (r && r.ok) {
+    playSfx(selectedMat && (selectedMat.kind === "evolve" || selectedMat.kind === "summon") ? "done" : "drop");
+    saveGame();
+  } else if (r) {
+    playSfx("err");
+    $("infoPanel").innerHTML = '<div class="nm">' + E.roomLabel(E.getRoom(state, roomId)) + '</div>' +
+      '<div class="mt">' + failReason(r) + "</div>";
+    renderHead(); renderFloor(mapView); renderPalette();
+    return;
+  }
+  render();
+}
+</script>
+<script>
+"use strict";
+/* ---------- 進軍フェーズ（アニメーション） ---------- */
+const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+async function onMarch() {
+  if (!state || marching || state.phase !== "prep") return;
+  initAudio();
+  marching = true;
+  mapView = "overview";
+  marchHead = { partyNo: state.partyNo, partiesRepelled: state.partiesRepelled, stock: state.stock };
+  state.heroStamina = 1.0;
+  const before = state.logs.length;
+  const result = E.marchWave(state);
+  const newLogs = state.logs.slice(before);
+  // ログは段階表示するため一旦戻す
+  state.logs.length = before;
+  render();
+  let li = 0;
+  const pushLines = (n) => {
+    for (let i = 0; i < n && li < newLogs.length; i++) state.logs.push(newLogs[li++]);
+    $("log").textContent = state.logs.slice(-80).join("\n");
+    $("log").scrollTop = $("log").scrollHeight;
+  };
+  pushLines(1); // 侵入
+  playSfx("click");
+  await sleep(500);
+  for (const step of result.steps) {
+    state.heroRoomId = step.roomId;
+    state.heroStamina = Math.max(0, step.staminaAfter);
+    renderOverview(); renderHead();
+    const block = document.querySelector('[data-floorblock="' + step.floor + '"]');
+    if (block) block.scrollIntoView({ behavior: "smooth", block: "center" });
+    const flash = document.querySelector('[data-flash="' + step.roomId + '"]');
+    if (flash) { flash.classList.add("on"); setTimeout(() => flash.classList.remove("on"), 380); }
+    playSfx(step.parts.trap > 0 ? "drop" : "click");
+    pushLines(step.lines.length);
+    await sleep(720);
+  }
+  pushLines(newLogs.length - li);
+  marching = false;
+  marchHead = null;
+  state.heroRoomId = null;
+  saveGame();
+  if (result.outcome === "repelled") {
+    playSfx("done");
+    render();
+    if (state.phase === "cleared" || state.phase === "allclear") { await sleep(700); showResult(); }
+  } else {
+    playSfx("err");
+    // 崩落演出: 床板が沈み、結晶が消える
+    document.querySelectorAll(".floorBlock").forEach((el, i) => {
+      setTimeout(() => el.classList.add("collapse"), i * 130);
+    });
+    await sleep(1500);
+    showResult();
+  }
+}
+
+/* ---------- 画面遷移 ---------- */
 function showGame() {
   $("titleScreen").style.display = "none";
   $("resultScreen").style.display = "none";
   $("gameScreen").style.display = "flex";
+  render();
 }
 function showTitle() {
   cancelWipe();
@@ -254,137 +708,106 @@ function showTitle() {
   refreshTitleButtons();
 }
 function showResult() {
-  const s = engine.state;
   $("gameScreen").style.display = "none";
   $("titleScreen").style.display = "none";
   $("resultScreen").style.display = "flex";
-  $("resultTitle").textContent = E.outcomeLabel(s);
-  $("resultDetail").textContent = E.outcomeDetail(s);
-  playSfx(s.outcome === "victory" ? "done" : "err");
+  $("resultTitle").textContent = E.outcomeLabel(state);
+  $("resultDetail").textContent = E.outcomeDetail(state);
+  $("resultParty").innerHTML = '<div class="secHead" style="padding-left:0">勇者隊（9名）</div>' +
+    '<div id="partyFaces" style="padding:6px 0 0">' +
+    E.HERO_ROSTER.map((h, i) => '<div class="face" style="background-position:' + facePos(i) + '" title="' + h.name + '"></div>').join("") +
+    "</div>" +
+    '<div style="font-size:12px;color:#b9c8c0;line-height:1.7;padding-top:4px">' +
+    E.HERO_ROSTER.map((h) => h.name).join("／") + "</div>";
+  const btns = [];
+  if (state.phase === "cleared") btns.push({ id: "nextStageBtn", label: "次のステージへ（" + E.LEVELS[state.levelIdx + 1].name + "）" });
+  if (state.phase === "gameover") btns.push({ id: "retryBtn", label: "このステージをやり直す" });
+  if (state.phase === "allclear") btns.push({ id: "retryBtn", label: "はじめから（初級）" });
+  btns.push({ id: "resultTitleBtn", label: "タイトルへ" });
+  $("resultBtns").innerHTML = btns.map((b) => '<button class="btn" id="' + b.id + '">' + b.label + "</button>").join("");
+  const ns = $("nextStageBtn");
+  if (ns) ns.addEventListener("click", () => {
+    initAudio(); playSfx("ok");
+    state = E.nextStage(state);
+    selectedRoomId = null; mapView = "overview"; selectedMat = null;
+    saveGame(); showGame();
+  });
+  const rt = $("retryBtn");
+  if (rt) rt.addEventListener("click", () => {
+    initAudio(); playSfx("ok");
+    const lv = state.phase === "allclear" ? 0 : state.levelIdx;
+    state = E.createGame(lv);
+    selectedRoomId = null; mapView = "overview"; selectedMat = null;
+    saveGame(); showGame();
+  });
+  $("resultTitleBtn").addEventListener("click", () => { initAudio(); playSfx("back"); showTitle(); });
 }
-function tilePos(i) { return (i % 4) * (100 / 3) + "% " + Math.floor(i / 4) * 50 + "%"; }
-function facePos(i) { return (2.0 + i * 11.96) + "% 30.5%"; }
-const MONSTER_JA = { goblin_scout: "ゴブリン・スカウト", hobgoblin_raider: "ホブゴブリン・レイダー", dire_goblin_warlord: "ダイアゴブリン将軍", orc_brute: "オーク・ブルート", orc_berserker: "オーク・バーサーカー", crimson_ogre_chieftain: "緋のオーガ酋長", mimic_chest: "ミミック・チェスト", abyssal_coffer: "深淵の宝箱", dread_vault_fiend: "恐怖の金庫魔", lich_warden: "リッチ・ウォーデン", soul_archlich: "ソウル・アークリッチ", abyss_sovereign: "深淵の君主" };
-const monsterJa = (id) => MONSTER_JA[id] || id;
-const crystalJa = (st) => st === "depleted" ? "枯渇" : "結晶" + st.replace("stage_", "段階");
-const TRAP_JA = { dart_wall: "ダーツウォール", floor_spikes: "フロアスパイク", pitfall_spikes: "落穴スパイク", frost_rune: "フロストルーン" };
-
-function render() {
-  const s = engine.state, doc = s.doc;
-  const active = E.getNode(doc, doc.core.activeNodeId);
-  $("turnTitle").textContent = s.status === "running" ? "手番 " + (doc.core.stepCount + 1) : "決着";
-  $("turnSub").textContent = "完了 " + doc.core.stepCount + " 手番／対象：" + active.label + "／勇者は " + E.getNode(doc, s.heroNodeId).label + " に滞在（前進まで " + (3 - s.sinceAdvance) + " 手番）";
-  $("staminaNum").textContent = s.heroStamina.toFixed(2);
-  $("staminaFill").style.width = Math.round(s.heroStamina * 100) + "%";
-  $("gStamina").className = "gauge" + (s.heroStamina <= 0.25 ? " bad" : s.heroStamina <= 0.5 ? " warn" : "");
-
-  $("alerts").innerHTML = E.depthAlerts(s).map((a) =>
-    '<div class="alert' + (a.depleted ? " bad" : "") + '"><b>' + a.label + "</b> 最高危険度 " + a.maxDanger.toFixed(2) +
-    (a.depleted ? "<br>⚠ 魔素枯渇の部屋あり" : "<br>魔素 正常") + "</div>").join("");
-
-  const GEM_COLORS = ["#5a6a72", "#57c785", "#3fd68f", "#8affc1"];
-  const stageIdx = (feed) => ["stage_0", "stage_1", "stage_2", "stage_3"].indexOf(E.crystalStageFor(feed));
-  const pct = (x) => Math.round(x * 100) + "%";
-  const PLATE_FILL = ["#1b2836", "#1a2b20", "#2b2415"];
-  const nodeCard = (n) => {
-    const isActive = n.id === doc.core.activeNodeId, isHero = n.id === s.heroNodeId;
-    const st = stageIdx(n.metrics.feed);
-    const inf = E.inferNode(s, n);
-    return '<div class="roomCard' + (isActive ? " active" : "") + (isHero ? " heroHere" : "") + '" data-node="' + n.id + '">' +
-      '<span class="crystal" style="background:' + GEM_COLORS[st] + ";width:" + (9 + st * 4) + "px;height:" + (9 + st * 4) + 'px"></span>' +
-      '<div class="tile" style="background-position:' + tilePos(n.layer * 2 + (n.layer === 2 && n.id.endsWith("02") ? 1 : 0)) + '"></div>' +
-      '<div class="nm">' + n.label.replace(/^B\dF /, "") + (isHero ? '<span class="heroBadge">勇者隊</span>' : "") + "</div>" +
-      '<div class="objRow"><span class="objChip">魔物 ' + monsterJa(n.state.monster) + " 段階" + n.metrics.evoStage + "</span>" +
-      (n.state.trap ? '<span class="objChip trap">罠 ' + (TRAP_JA[n.state.trap] || n.state.trap) + "</span>" : '<span class="objChip empty">罠なし</span>') + "</div>" +
-      '<div class="mt"><span class="gem" style="background:' + GEM_COLORS[st] + '"></span>魔素 ' + n.metrics.feed.toFixed(2) + "／推論 突破" + pct(inf.breakthrough) + "</div>" +
-      '<div class="bar"><i style="width:' + Math.min(100, n.metrics.feed / 1.5 * 100) + '%"></i></div>' +
-      '<div class="bar danger"><i style="width:' + Math.round(n.metrics.danger * 100) + '%"></i></div></div>';
-  };
-  document.querySelectorAll("#mapTabs [data-view]").forEach((b) => {
-    b.classList.toggle("on", String(mapView) === b.dataset.view);
-  });
-  if (mapView === "overview") {
-    $("mapHead").textContent = "天空の眼 ― 上層から下層まで見渡す";
-    const byFloor = { 1: [], 2: [], 3: [] };
-    E.playableNodes(doc).forEach((n) => { byFloor[n.layer].push(n); });
-    $("dungeonMap").innerHTML = [1, 2, 3].map((L) =>
-      '<div class="floorSec"><div class="plateBg" style="background:' + PLATE_FILL[L - 1] + '"></div>' +
-      '<div class="floorTag">B' + L + 'F</div><span class="floorGo" data-floor="' + L + '">設計マップ ▸</span>' +
-      '<div class="floorRow">' + byFloor[L].map((n, i2) => (i2 > 0 ? '<div class="corridor"></div>' : "") + nodeCard(n)).join("") + "</div></div>" +
-      (L < 3 ? '<div class="floorLink"></div>' : "")
-    ).join("");
-  } else {
-    const L = mapView;
-    $("mapHead").textContent = "B" + L + "F 設計マップ";
-    const fnodes = E.playableNodes(doc).filter((n) => n.layer === L);
-    $("dungeonMap").innerHTML = '<div class="floorSec big"><div class="plateBg" style="background:' + PLATE_FILL[L - 1] + '"></div>' +
-      '<div class="floorTag">B' + L + 'F</div>' +
-      '<div class="floorRow">' + fnodes.map((n, i2) => (i2 > 0 ? '<div class="corridor"></div>' : "") + nodeCard(n)).join("") + "</div></div>";
-  }
-  document.querySelectorAll("[data-floor]").forEach((el) => {
-    el.addEventListener("click", () => { initAudio(); mapView = Number(el.dataset.floor); playSfx("click"); render(); });
-  });
-  $("nodeDetail").innerHTML = '<div class="nm">' + active.label + "（対象）</div>" +
-    '<div class="mt">魔物 ' + monsterJa(active.state.monster) + "（段階 " + active.metrics.evoStage + "）／罠 " + (active.state.trap ? (TRAP_JA[active.state.trap] || active.state.trap) : "なし") + "<br>" +
-    "魔素 " + active.metrics.feed.toFixed(2) + "（" + crystalJa(E.crystalStageFor(active.metrics.feed)) + "）／危険度 " + active.metrics.danger.toFixed(2) + "</div>" +
-    '<div class="bar"><i style="width:' + Math.min(100, active.metrics.feed / 1.5 * 100) + '%"></i></div>' +
-    '<div class="bar danger"><i style="width:' + Math.round(active.metrics.danger * 100) + '%"></i></div>' +
-    (() => { const inf = E.inferNode(s, active); const verdict = inf.heroWin >= 0.6 ? "戦闘は勇者側有利" : inf.heroWin >= 0.45 ? "戦闘は互角" : "戦闘は魔物側有利"; return '<div class="mt" style="margin-top:6px">天空の眼の推論 ― 突破確率 ' + pct(inf.breakthrough) + "／罠回避 " + pct(inf.trapEvade) + "／" + verdict + "／想定消耗 " + inf.drain.toFixed(2) + "</div>"; })();
-  document.querySelectorAll("[data-node]").forEach((el) => {
-    el.addEventListener("click", () => {
-      initAudio();
-      if (E.setActiveNode(engine, el.dataset.node)) { playSfx("click"); saveGame(); render(); }
-    });
-  });
-
-  $("partyFaces").innerHTML = E.HERO_ROSTER.map((h, i) =>
-    '<div class="face" style="background-position:' + facePos(i) + '" title="' + h.name + '"></div>').join("");
-  $("partyNames").textContent = E.HERO_ROSTER.map((h) => h.name).join("／") + " ― 滞在：" + E.getNode(doc, s.heroNodeId).label;
-  { const pi = E.inferParty(s); const g = E.threatGrade(pi.threat);
-    $("partyInfer").textContent = "天空の眼の推論 ― 勇者隊の推定戦力：脅威度「" + g + "」（突破力 " + pct(pi.breakthrough) + "）" +
-      (pi.threat >= 0.55 ? " 侮れない相手です。餌場で消耗を強いてから迎え撃ってください。" : pi.threat >= 0.4 ? " 互角の相手です。罠の重ね掛けが効きます。" : " 押し切れる相手です。深層まで引き込んで仕留めてください。"); }
-
-  $("actionBtns").innerHTML = E.ACTION_ORDER.map((key) => {
-    const a = doc.actions[key];
-    let extra = "";
-    if (key.startsWith("place_trap_")) {
-      const t = key.replace("place_trap_", "");
-      extra = "危険度 " + E.TRAP_CATALOG[t].toFixed(2) + "（現行と大きい方）";
-    } else if (key === "evolve_monster") extra = "魔素 -0.35／危険度 +0.20（魔素0.10未満は不可）";
-    else if (key === "feed_node") extra = "魔素 +0.30";
-    else if (key === "expand_corridor") extra = "辺 " + doc.edges.length + " 本";
-    const dis = !E.canDoAction(s, key).ok;
-    return '<button class="btn' + (dis ? " disabled" : "") + '" data-action="' + key + '"><span>' + a.label + "</span>" + (extra ? "<small>" + extra + "</small>" : "") + "</button>";
-  }).join("");
-  document.querySelectorAll("[data-action]").forEach((b) => {
-    b.addEventListener("click", () => onAction(b.dataset.action));
-  });
-
-  $("log").textContent = s.logs.slice(-60).join("\n");
-  $("log").scrollTop = $("log").scrollHeight;
-  refreshMuteBtn();
+function startFresh(levelIdx) {
+  state = E.createGame(levelIdx || 0);
+  selectedRoomId = null; mapView = "overview"; selectedMat = null; tool = "place";
+  saveGame(); showGame();
 }
 
-function onAction(key) {
-  if (!engine || engine.state.status !== "running") return;
+/* ---------- 3回確認ダイアログ（アプリ内モーダル） ---------- */
+const WIPE_MSGS = [
+  "セーブデータを消して、はじめから始めます。よろしいですか？",
+  "本当に消しますか？これまでの進行はすべて失われます。",
+  "最終確認です。セーブデータを削除して、新しく始めます。"
+];
+let wipeStep = 0;
+function beginWipe() {
+  wipeStep = 0;
+  $("wipeDialog").style.display = "flex";
+  $("wipeMsg").textContent = WIPE_MSGS[0];
+  $("wipeNextBtn").textContent = "はい（1／3）";
+}
+function stepWipe() {
   initAudio();
-  const before = engine.state.doc.core.stepCount;
-  const ok = E.doAction(engine, key);
-  if (!ok) { playSfx("err"); render(); return; }
-  playSfx(key === "evolve_monster" || key === "expand_corridor" ? "drop" : "click");
-  if (engine.state.doc.core.stepCount !== before) saveGame();
-  render();
-  if (engine.state.status === "finished") { saveGame(); showResult(); }
+  wipeStep++;
+  if (wipeStep >= 3) {
+    cancelWipe();
+    playSfx("ok"); clearSave(); startFresh(0);
+    return;
+  }
+  $("wipeMsg").textContent = WIPE_MSGS[wipeStep];
+  $("wipeNextBtn").textContent = wipeStep === 2 ? "消して始める" : "はい（" + (wipeStep + 1) + "／3）";
+  playSfx("click");
 }
+function cancelWipe() { $("wipeDialog").style.display = "none"; wipeStep = 0; }
+$("wipeNextBtn").addEventListener("click", stepWipe);
+$("wipeCancelBtn").addEventListener("click", () => { initAudio(); playSfx("back"); cancelWipe(); });
 
-$("againBtn").addEventListener("click", () => {
-  initAudio(); playSfx("ok"); clearSave();
-  engine = E.createGame(); saveGame(); render(); showGame();
+/* ---------- タイトル・共通ボタン配線 ---------- */
+function refreshTitleButtons() {
+  const saved = loadSave();
+  $("continueBtn").style.display = saved ? "flex" : "none";
+}
+$("newGameBtn").addEventListener("click", () => {
+  initAudio();
+  if (loadSave()) { playSfx("click"); beginWipe(); }
+  else { playSfx("ok"); startFresh(0); }
 });
-$("restartBtn").addEventListener("click", () => {
-  initAudio(); playSfx("click"); beginWipe("game");
+$("continueBtn").addEventListener("click", () => {
+  initAudio();
+  const saved = loadSave();
+  if (!saved) return;
+  playSfx("ok");
+  state = saved;
+  selectedRoomId = null; mapView = "overview"; selectedMat = null;
+  if (state.phase === "prep") showGame(); else showResult();
+});
+$("marchBtn").addEventListener("click", onMarch);
+$("undoBtn").addEventListener("click", () => {
+  if (!state || marching) return;
+  initAudio();
+  const r = E.undo(state);
+  playSfx(r.ok ? "back" : "err");
+  if (r.ok) saveGame();
+  render();
 });
 $("toTitleBtn").addEventListener("click", () => { initAudio(); playSfx("back"); showTitle(); });
+$("toolPlace").addEventListener("click", () => { initAudio(); tool = "place"; playSfx("click"); render(); });
+$("toolTidy").addEventListener("click", () => { initAudio(); tool = "tidy"; playSfx("click"); render(); });
 $("muteBtn").addEventListener("click", () => {
   initAudio();
   muted = !muted;
@@ -392,87 +815,10 @@ $("muteBtn").addEventListener("click", () => {
   refreshMuteBtn();
   if (!muted) playSfx("click");
 });
-
-// BGMなし（ユーザー決定 2026-12-14）：タイトルの2タップゲートは置かず、ボタンは1タップ目から効く。
-// 音はタップの中で AudioContext を生成・resume して解錠する（効果音のみ）。
-// セーブを消す開始は、削除される旨を3回確認してから実行する（共通ルール）。
-// 確認は画面内表示で行う（標準ダイアログは端末で表示されない場合があるため）。
-const WIPE_MSGS = [
-  "セーブデータを消して、はじめから始めます。よろしいですか？",
-  "本当に消しますか？これまでの進行はすべて失われます。",
-  "最終確認です。セーブデータを削除して、新しく始めます。"
-];
-let wipeStep = 0, wipeTarget = null;
-function wipeEls() {
-  return { box: $("wipeDialog"), msg: $("wipeMsg"), next: $("wipeNextBtn") };
-}
-function beginWipe(target) {
-  wipeTarget = target; wipeStep = 0;
-  const p = wipeEls();
-  p.box.style.display = "flex";
-  p.msg.textContent = WIPE_MSGS[0];
-  p.next.textContent = "はい（1／3）";
-}
-function stepWipe() {
-  initAudio();
-  wipeStep++;
-  if (wipeStep >= 3) {
-    cancelWipe();
-    playSfx("ok"); clearSave();
-    engine = E.createGame(); saveGame(); render(); showGame();
-    return;
-  }
-  const p = wipeEls();
-  p.msg.textContent = WIPE_MSGS[wipeStep];
-  p.next.textContent = wipeStep === 2 ? "消して始める" : "はい（" + (wipeStep + 1) + "／3）";
-  playSfx("click");
-}
-function cancelWipe() {
-  $("wipeDialog").style.display = "none";
-  wipeTarget = null; wipeStep = 0;
-}
-function cancelWipeAndRestore() {
-  initAudio(); playSfx("back");
-  const wasTitle = wipeTarget === "title";
-  cancelWipe();
-  if (wasTitle) refreshTitleButtons();
-}
-$("wipeNextBtn").addEventListener("click", stepWipe);
-$("wipeCancelBtn").addEventListener("click", cancelWipeAndRestore);
-function refreshTitleButtons() {
-  const saved = loadSave();
-  if (saved && saved.status === "running") {
-    $("tapStartBtn").style.display = "none";
-    $("continueBtn").style.display = "flex";
-    $("newGameBtn").style.display = "flex";
-  } else {
-    $("tapStartBtn").style.display = "flex";
-    $("continueBtn").style.display = "none";
-    $("newGameBtn").style.display = "none";
-  }
-}
+document.addEventListener("touchend", () => { if (!audioReady && state) initAudio(); }, { passive: true });
+window.addEventListener("resize", () => { if (state && !marching) render(); });
 refreshTitleButtons();
-document.querySelectorAll("#mapTabs [data-view]").forEach((b) => {
-  b.addEventListener("click", () => {
-    initAudio();
-    mapView = b.dataset.view === "overview" ? "overview" : Number(b.dataset.view);
-    playSfx("click");
-    if (engine) render();
-  });
-});
-$("tapStartBtn").addEventListener("click", () => {
-  initAudio(); playSfx("ok"); clearSave();
-  engine = E.createGame(); saveGame(); render(); showGame();
-});
-$("continueBtn").addEventListener("click", () => {
-  initAudio();
-  const saved = loadSave();
-  if (saved) { playSfx("ok"); adoptState(saved); }
-});
-$("newGameBtn").addEventListener("click", () => {
-  initAudio(); playSfx("click"); beginWipe("title");
-});
-document.addEventListener("touchend", () => { if (!audioReady && engine) initAudio(); }, { passive: true });
+refreshMuteBtn();
 </script>
 </body>
 </html>
