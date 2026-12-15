@@ -1,4 +1,9 @@
-/* FEED THE DARK ― No Hero Leaves: engine.js (v1.1.0)
+/* FEED THE DARK ― No Hero Leaves: engine.js (v1.2.0)
+v1.2.0 追加（2026-12-15 ユーザー決定）: (1) 勇者隊の学習の可視化
+（knowledgeSummary: 学習データの読み出し専用要約、仕組み自体は不変）。
+(2) 村への襲撃（隊の合間の出来事）: 退けた後に襲撃の成果として魔素ストック収入。
+収入は育ち具合（進化段階・召喚）から決定的に算出し上限を持つ。収入分は補充量を
+減らして相殺した（stockRefill 初級4→2／中級5→3／上級7→4／超上級9→5）。
 v1.1.0 追加（2026-12-15 ユーザー指示）: 超上級15層（4段階目）、盤面グリッド8×8化に伴う
 マス単位の飾り配置（数値不変の箱庭要素）。数値・学習・推論の確定仕様は v1.0.0 から不変。
 基盤は統一ノードエンジン（Unified Node Engine）v1.9 のデータ骨格。
@@ -29,7 +34,7 @@ NONO GAMES 共通コア socialCore.js は使わない（企画ブリーフ PREMI
 
 var SAVE_KEY = "feed_the_dark_save_v2";       // 新形式へ切り替え（旧 v1 は破棄）
 var OLD_SAVE_KEY = "feed_the_dark_save_v1";
-var VERSION = "1.1.1";
+var VERSION = "1.2.0";
 
 function deepClone(o) { return JSON.parse(JSON.stringify(o)); }
 function round4(v) { return Number(Number(v).toFixed(4)); }
@@ -135,15 +140,17 @@ function crystalStageFor(feed) {
 function crystalJa(st) { return st === "depleted" ? "枯渇" : "結晶段階" + st.replace("stage_", ""); }
 
 /* ---------- レベルと数値（データとして明示） ---------- */
-/* stockInit／stockRefill はユーザー承認済みの確定値（2026-12-15） */
+/* stockInit はユーザー承認済みの確定値（2026-12-15）。
+   stockRefill は v1.2.0 で村への襲撃収入と相殺するため削減した
+   （初級4→2／中級5→3／上級7→4／超上級9→5。襲撃収入は育ち具合で 0〜上限5）。 */
 var LEVELS = [
-  { id: "beginner",     name: "初級", floors: 3,  roomsPerFloor: [1, 2, 1],                   stockInit: 6,  stockRefill: 4 },
-  { id: "intermediate", name: "中級", floors: 5,  roomsPerFloor: [1, 2, 2, 1, 1],             stockInit: 8,  stockRefill: 5 },
-  { id: "advanced",     name: "上級", floors: 10, roomsPerFloor: [1, 2, 1, 2, 1, 2, 1, 2, 1, 1], stockInit: 12, stockRefill: 7 },
+  { id: "beginner",     name: "初級", floors: 3,  roomsPerFloor: [1, 2, 1],                   stockInit: 6,  stockRefill: 2 },
+  { id: "intermediate", name: "中級", floors: 5,  roomsPerFloor: [1, 2, 2, 1, 1],             stockInit: 8,  stockRefill: 3 },
+  { id: "advanced",     name: "上級", floors: 10, roomsPerFloor: [1, 2, 1, 2, 1, 2, 1, 2, 1, 1], stockInit: 12, stockRefill: 4 },
   /* 超上級15層: 1室と2室の交互を延長し、最深はコアの1室。厳密な交互では22室になるため、
      深層（13〜15層）を1室に寄せて指定どおり計21室とした（2026-12-15 調整として明記）。
-     ストックは層数比例の仮置き（初期15／補充9）。係数は既存式 (5÷15)^0.85 ≒ 0.393 をそのまま適用。 */
-  { id: "super",        name: "超上級", floors: 15, roomsPerFloor: [1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1], stockInit: 15, stockRefill: 9 }
+     ストック初期は層数比例（15）。係数は既存式 (5÷15)^0.85 ≒ 0.393 をそのまま適用。 */
+  { id: "super",        name: "超上級", floors: 15, roomsPerFloor: [1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1], stockInit: 15, stockRefill: 5 }
 ];
 /* レベル係数: 毒・罠・戦闘・基礎消耗の全ダメージに一律。
    物語上は「コアの魔素が階層数に分散する／少ない階層ほど濃い」。 */
@@ -166,7 +173,18 @@ var BALANCE = {
   summonFeedAt: 0.9,        // 召喚は魔素が満ちた部屋（結晶段階3）でのみ
   summonFeedAfter: 0.3,     // 召喚後、部屋の魔素はここまで落ちる
   trapCost: { dart_wall: 1, floor_spikes: 2, pitfall_spikes: 3, frost_rune: 4 },
-  partiesToClear: 3         // 3隊退けると人間側が諦める＝クリア
+  partiesToClear: 3,        // 3隊退けると人間側が諦める＝クリア
+  /* 村への襲撃（v1.2.0）: 隊を退けた後の合間に、育ち具合から決定的に算出する収入。
+     進化1段階（stage-1）につき raidPerStage、召喚個体1体につき raidPerSummon、上限 raidCap。
+     未育成（全室 stage1・召喚なし）では 0 になり、静観方針には一切の追い風にならない。 */
+  raidPerStage: 1,
+  raidPerSummon: 2,
+  raidCap: 5,
+  /* 襲撃への人間側の反応（v1.2.0）: 襲撃の成果が大きい（raidAlertAt 以上）と、
+     村の生き残りの報告で人間側が警戒し、最も育った部屋の危険記憶が raidAlertMemory だけ濃くなる。
+     学習の仕組み自体は変えず、roomMemory への小さな加筆1点のみで表す。 */
+  raidAlertAt: 3,
+  raidAlertMemory: 0.15
 };
 /* 魔物の戦闘力（入室ダメージ）と危険度（表示・推論用 0..1） */
 var MONSTER_POWER = {
@@ -324,6 +342,59 @@ function summarizeKnowledge(state, waveObs) {
   });
   // ローテート: 明細は上限を超えた分を古い順に落とす
   while (k.observations.length > OBS_CAP) k.observations.shift();
+}
+
+/* ---------- 学習の可視化（v1.2.0、読み出し専用） ----------
+   勇者隊が持ち帰った知識を、プレイヤーが読める短い要約へ変換する。
+   学習データ（trapKnow／roomMemory）を読むだけで、学習の仕組み自体は変えない。
+   内部IDは出さず、部屋は日本語名（B○F ○○）で示す。 */
+var ROOM_MEMORY_SHOW_AT = 0.25;   // この値以上の部屋だけ「危険と記憶」として出す
+function knowledgeSummary(state) {
+  var k = state.knowledge;
+  var traps = [];
+  Object.keys(TRAP_JA).forEach(function (t) {
+    var lv = k.trapKnow[t] || 0;
+    if (lv <= 0) return;
+    var text = lv >= 3 ? TRAP_JA[t] + "を完全に見破っている（効きが落ちる）"
+      : lv === 2 ? TRAP_JA[t] + "を見破りつつある（効きが鈍い）"
+      : TRAP_JA[t] + "の手口を覚え始めた";
+    traps.push({ trapId: t, level: lv, label: text });
+  });
+  var rooms = state.rooms
+    .filter(function (r) { return (k.roomMemory[r.id] || 0) >= ROOM_MEMORY_SHOW_AT; })
+    .sort(function (a, b) { return (k.roomMemory[b.id] || 0) - (k.roomMemory[a.id] || 0); })
+    .slice(0, 3)
+    .map(function (r) {
+      return { roomId: r.id, memory: round4(k.roomMemory[r.id] || 0),
+               label: roomLabel(r) + "を危険と記憶" };
+    });
+  return { traps: traps, rooms: rooms, empty: traps.length === 0 && rooms.length === 0 };
+}
+
+/* ---------- 村への襲撃（v1.2.0、隊の合間の出来事） ----------
+   物語の前提（魔物が近隣の村々を襲っている）を仕組みに入れたもの。
+   成果（魔素ストック収入）はダンジョンの育ち具合から決定的に算出し、上限を持つ。
+   育ち具合 = 進化段階の積み上げ（stage-1 の合計）と召喚個体の数。乱数は使わない。 */
+function raidIncome(state) {
+  var growth = 0;
+  state.rooms.forEach(function (r) {
+    growth += (r.stage - 1) * BALANCE.raidPerStage;
+    if (r.summoned) growth += BALANCE.raidPerSummon;
+  });
+  return Math.min(BALANCE.raidCap, growth);
+}
+/* 襲撃への人間側の反応: 成果が大きいと、最も育った部屋の危険記憶が少し濃くなる。
+   戻り値は反応した部屋（なければ null）。学習データへの加筆はこの1点のみ。 */
+function raidAlert(state) {
+  var best = null;
+  state.rooms.forEach(function (r) {
+    var score = (r.summoned ? 10 : 0) + r.stage;
+    if (!best || score > best.score) best = { room: r, score: score };
+  });
+  if (!best || best.score <= 1) return null;   // 育った個体がいなければ報告もない
+  var k = state.knowledge;
+  k.roomMemory[best.room.id] = round4(clamp01((k.roomMemory[best.room.id] || 0) + BALANCE.raidAlertMemory));
+  return best.room;
 }
 
 /* ---------- 推論（非言語・小型MLP） ----------
@@ -625,6 +696,26 @@ function marchWave(state) {
   if (outcome === "repelled") {
     state.partiesRepelled += 1;
     log(state, "第" + state.partyNo + "隊を退けた（" + state.partiesRepelled + "／" + BALANCE.partiesToClear + "隊）。誰一人帰さなかった。");
+    /* 村への襲撃（隊の合間）: 成果は育ち具合から決定的に算出し、ストック収入になる。
+       成果が大きければ人間側が警戒し、最も育った部屋の危険記憶が少し濃くなる。 */
+    var raid = raidIncome(state);
+    if (raid > 0) {
+      state.stock += raid;
+      log(state, "― 魔物たちが近隣の村々を襲撃した。育った魔物たちの働きで、魔素ストック +" + raid + "（襲撃の成果／現在 " + state.stock + "）。");
+      if (raid >= BALANCE.raidAlertAt) {
+        var alertRoom = raidAlert(state);
+        if (alertRoom) log(state, "村の生き残りの報告で人間側が警戒している。" + roomLabel(alertRoom) + " の危険な記憶が濃くなった。");
+      }
+    } else {
+      log(state, "― 魔物たちが近隣の村へ出たが、まだ育った個体がおらず、目立った成果はなかった。");
+    }
+    /* 人間側の知識の要約（学習の可視化）: 次の隊が何を持って来るかを短く出す */
+    var ks = knowledgeSummary(state);
+    if (!ks.empty) {
+      var kLines = ks.traps.map(function (t) { return t.label; })
+        .concat(ks.rooms.map(function (r) { return r.label; }));
+      log(state, "人間側の知識: " + kLines.join("／"));
+    }
     if (state.partiesRepelled >= BALANCE.partiesToClear) {
       state.phase = state.levelIdx >= LEVELS.length - 1 ? "allclear" : "cleared";
       log(state, "人間側は諦めた。このダンジョンは守り抜かれた。");
@@ -634,7 +725,7 @@ function marchWave(state) {
       var refill = LEVELS[state.levelIdx].stockRefill;
       state.stock += refill;
       state.rooms.forEach(function (r) { r.feed = round4(Math.max(0, r.feed - BALANCE.feedDecayPerWave)); });
-      log(state, "魔素ストック +" + refill + "（現在 " + state.stock + "）。魔素は少し薄れた。次の隊は、学んだ知識を持って来る。");
+      log(state, "魔素ストック +" + refill + "（補充／現在 " + state.stock + "）。魔素は少し薄れた。次の隊は、学んだ知識を持って来る。");
     }
   } else {
     state.phase = "gameover";
@@ -680,8 +771,8 @@ function serialize(state) {
   return s;
 }
 function isValidSave(s) {
-  // v1.1.x は v1.0.0／v1.1.0 のセーブを引き継ぐ（新要素は遅延生成で補う）。旧 v1 形式は引き継がない。
-  return !!s && s.appId === "feed_the_dark" && (s.version === VERSION || s.version === "1.1.0" || s.version === "1.0.0") &&
+  // v1.2.0 は v1.0.0／v1.1.0／v1.1.1 のセーブを引き継ぐ（新要素は遅延生成で補う）。旧 v1 形式は引き継がない。
+  return !!s && s.appId === "feed_the_dark" && (s.version === VERSION || s.version === "1.1.1" || s.version === "1.1.0" || s.version === "1.0.0") &&
     Array.isArray(s.rooms) && typeof s.levelIdx === "number" && !!LEVELS[s.levelIdx] &&
     !!s.knowledge && typeof s.stock === "number";
 }
@@ -702,7 +793,8 @@ var api = {
   entryDamageParts: entryDamageParts, entryDamage: entryDamage,
   predictRoute: predictRoute, chooseRoomOnFloor: chooseRoomOnFloor, routeScore: routeScore,
   inferNode: inferNode, inferParty: inferParty, threatGrade: threatGrade,
-  knowledgeFactor: knowledgeFactor, depthAlerts: depthAlerts,
+  knowledgeFactor: knowledgeFactor, knowledgeSummary: knowledgeSummary,
+  raidIncome: raidIncome, raidAlert: raidAlert, depthAlerts: depthAlerts,
   outcomeLabel: outcomeLabel, outcomeDetail: outcomeDetail,
   serialize: serialize, isValidSave: isValidSave, deepClone: deepClone
 };

@@ -133,6 +133,12 @@
   #log { flex: none; height: 76px; margin: 6px 10px calc(8px + env(safe-area-inset-bottom)); background: #070b0f;
     border: 1px solid #24382e; border-radius: 10px; padding: 7px 10px; font-size: 12px; line-height: 1.6;
     overflow-y: auto; white-space: pre-wrap; }
+  /* 人間側の知識（学習の要約）タグ */
+  #knowledgeList { display: flex; flex-wrap: wrap; gap: 5px; padding: 5px 12px 2px; }
+  .ktag { font-size: 11px; line-height: 1.5; background: rgba(64,44,16,.9); border: 1px solid #8a6d2f;
+    color: #ffd98a; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+  .ktag.room { background: rgba(13,20,27,.95); border-color: #6d3f3a; color: #f0b8ae; }
+  #knowledgeEmpty { font-size: 12px; color: #b9c8c0; padding: 4px 14px 2px; }
   #partyFaces { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; padding: 6px 12px 0; }
   .face { aspect-ratio: 118 / 186; border-radius: 4px; background-image: url("assets/party.png");
     background-size: 1009% auto; background-repeat: no-repeat; }
@@ -180,6 +186,11 @@
         <div id="partyFaces"></div>
         <div id="partyInfer" style="font-size:12px;color:#b9c8c0;line-height:1.7;padding:4px 14px 2px"></div>
       </div>
+      <div id="knowledgeBlock">
+        <div class="secHead">人間側の知識（前の隊が持ち帰った学習）</div>
+        <div id="knowledgeList"></div>
+        <div id="knowledgeEmpty" style="display:none">まだ何も学んでいない。最初の隊は手探りで来る。</div>
+      </div>
     </div>
     <div id="sheet">
       <div class="toolRow" id="toolRow" style="display:none">
@@ -210,7 +221,7 @@
       <button class="btn" id="wipeCancelBtn">やめる</button>
     </div>
   </div>
-  <div class="ver">v1.1.1</div>
+  <div class="ver">v1.2.0</div>
 </div>
 
 <script src="nono-sfx.js"></script>
@@ -720,12 +731,17 @@ function renderParty() {
   $("partyFaces").innerHTML = E.HERO_ROSTER.map((h, i) =>
     '<div class="face" style="background-position:' + facePos(i) + '" title="' + h.name + '"></div>').join("");
   const pi = E.inferParty(state);
-  const k = state.knowledge.trapKnow;
-  const learned = Object.keys(k).filter((t) => k[t] > 0)
-    .map((t) => E.TRAP_JA[t] + " 知識" + k[t]).join("／");
   $("partyInfer").textContent = "天空の眼の推論 ― 勇者隊の推定戦力：脅威度「" + E.threatGrade(pi.threat) +
-    "」（突破力 " + pct(pi.breakthrough) + "）。体力は毎隊 1.00 で変わらないが、" +
-    (learned ? "学習した知識（" + learned + "）で罠を見切り、進路も賢くなる。" : "まだ何も学んでいない。");
+    "」（突破力 " + pct(pi.breakthrough) + "）。体力は毎隊 1.00 で変わらないが、知識で進路も罠の効きも変わる。";
+  renderKnowledge();
+}
+/* 学習の可視化: エンジンの学習データの要約（knowledgeSummary）をタグで出す。読み出しのみ */
+function renderKnowledge() {
+  const ks = E.knowledgeSummary(state);
+  const tags = ks.traps.map((t) => '<span class="ktag">' + t.label + "</span>").join("") +
+    ks.rooms.map((r) => '<span class="ktag room">' + r.label + "</span>").join("");
+  $("knowledgeList").innerHTML = tags;
+  $("knowledgeEmpty").style.display = ks.empty ? "block" : "none";
 }
 
 /* ---------- ヘッダー・タブ・全体描画 ---------- */
