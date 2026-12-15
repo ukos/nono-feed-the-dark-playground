@@ -29,7 +29,7 @@ NONO GAMES 共通コア socialCore.js は使わない（企画ブリーフ PREMI
 
 var SAVE_KEY = "feed_the_dark_save_v2";       // 新形式へ切り替え（旧 v1 は破棄）
 var OLD_SAVE_KEY = "feed_the_dark_save_v1";
-var VERSION = "1.1.0";
+var VERSION = "1.1.1";
 
 function deepClone(o) { return JSON.parse(JSON.stringify(o)); }
 function round4(v) { return Number(Number(v).toFixed(4)); }
@@ -680,8 +680,8 @@ function serialize(state) {
   return s;
 }
 function isValidSave(s) {
-  // v1.1.0 は v1.0.0 のセーブを引き継ぐ（新要素は遅延生成で補う）。旧 v1 形式は引き継がない。
-  return !!s && s.appId === "feed_the_dark" && (s.version === VERSION || s.version === "1.0.0") &&
+  // v1.1.x は v1.0.0／v1.1.0 のセーブを引き継ぐ（新要素は遅延生成で補う）。旧 v1 形式は引き継がない。
+  return !!s && s.appId === "feed_the_dark" && (s.version === VERSION || s.version === "1.1.0" || s.version === "1.0.0") &&
     Array.isArray(s.rooms) && typeof s.levelIdx === "number" && !!LEVELS[s.levelIdx] &&
     !!s.knowledge && typeof s.stock === "number";
 }

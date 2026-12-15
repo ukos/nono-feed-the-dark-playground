@@ -43,7 +43,10 @@
   .gauge .fill { height: 100%; background: #57c785; transition: width .45s; display: block; }
   .gauge.warn .fill { background: #d0a03f; } .gauge.bad .fill { background: #d05a4d; }
   .gauge .num { width: 40px; text-align: right; font-weight: 800; flex: none; }
-  .mapTabs { display: flex; gap: 6px; padding: 8px 12px 0; overflow-x: auto; flex: none; scrollbar-width: none; }
+  .mapBar { display: flex; gap: 6px; padding: 8px 12px 0; flex: none; align-items: center; }
+  .mapTabs { display: flex; gap: 6px; overflow-x: auto; flex: 1; min-width: 0; scrollbar-width: none; }
+  #texBtn { height: 38px; font-size: 12.5px; width: auto; flex: none; padding: 0 12px; }
+  #texBtn.off { background: rgba(38,70,54,.95); border-color: #57c785; color: #9fe8c0; }
   .mapTabs::-webkit-scrollbar { display: none; }
   .mapTabs .btn { height: 38px; font-size: 13px; width: auto; flex: none; padding: 0 14px; }
   .mapTabs .btn.on { background: rgba(38,70,54,.95); border-color: #ffd98a; }
@@ -75,6 +78,10 @@
   .plateWrap.wire .plateGrid { stroke: rgba(87,199,133,.55); }
   .plateWrap.wire .obj { opacity: .22; filter: grayscale(70%); }
   .plateWrap.wire .ring, .plateWrap.wire .routeMark, .plateWrap.wire .emptySlot { opacity: .25; }
+  /* 質感なし（テクスチャー切り替え）: 壁と床板だけをワイヤーフレームの線画にする。オブジェクトは切り替え対象外 */
+  .plateWrap.texoff .plateTop { fill: rgba(87,199,133,.05); stroke: #57c785; }
+  .plateWrap.texoff .plateSide { fill: rgba(87,199,133,.02); stroke: rgba(87,199,133,.55); stroke-dasharray: 4 3; }
+  .plateWrap.texoff .plateGrid { stroke: rgba(87,199,133,.5); }
   /* 崩落演出 */
   .floorBlock.collapse { transition: transform 1.1s ease-in, opacity 1.1s; transform: translateY(46px) rotate(2.5deg); opacity: .25; }
   .floorTag { position: absolute; left: 6px; top: 2px; z-index: 6; font-size: 11px; font-weight: 800; letter-spacing: .06em;
@@ -161,7 +168,10 @@
       <div id="turnSub"></div>
     </div>
     <div class="gauge" id="gStamina"><span class="lbl">勇者隊の体力</span><span class="track"><span class="fill" id="staminaFill"></span></span><span class="num" id="staminaNum">1.00</span></div>
-    <div class="mapTabs" id="mapTabs"></div>
+    <div class="mapBar">
+      <div class="mapTabs" id="mapTabs"></div>
+      <button class="btn" id="texBtn">質感あり</button>
+    </div>
     <div id="mapScroll">
       <div class="secHead" id="mapHead"></div>
       <div id="dungeonMap"></div>
@@ -200,7 +210,7 @@
       <button class="btn" id="wipeCancelBtn">やめる</button>
     </div>
   </div>
-  <div class="ver">v1.1.0</div>
+  <div class="ver">v1.1.1</div>
 </div>
 
 <script src="nono-sfx.js"></script>
@@ -219,11 +229,21 @@
 const E = window.FeedTheDarkEngine;
 const $ = (id) => document.getElementById(id);
 const MUTE_KEY = "feed_the_dark_sfx_muted_v1";
+const TEX_KEY = "feed_the_dark_texture_v1";
 
 /* ---------- 音（効果音のみ・BGMなし。AudioContext はタップ内で生成） ---------- */
 let AC = null, master = null, audioReady = false;
 let muted = false;
 try { muted = localStorage.getItem(MUTE_KEY) === "1"; } catch (e) {}
+/* 質感（テクスチャー）表示設定: "1"=質感あり（素材の絵）／"0"=質感なし（壁と床板を線画）。
+   ゲーム内容ではなく表示設定のみを localStorage に保存する */
+let texOn = true;
+try { texOn = localStorage.getItem(TEX_KEY) !== "0"; } catch (e) {}
+function refreshTexBtn() {
+  const b = $("texBtn");
+  b.textContent = texOn ? "質感あり" : "質感なし";
+  b.classList.toggle("off", !texOn);
+}
 function initAudio() {
   if (!AC) {
     const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -410,7 +430,7 @@ function renderOverview() {
         room.name + "／突破 " + pct(inf.breakthrough) + "／" + E.crystalJa(E.crystalStageFor(room.feed)) + "</span>";
     }).join("");
     html += '<div class="floorBlock" data-floorblock="' + f + '">' +
-      '<div class="plateWrap" data-plate="' + f + '" style="width:' + w + 'px;height:' + (h + t) + 'px">' +
+      '<div class="plateWrap' + (texOn ? "" : " texoff") + '" data-plate="' + f + '" style="width:' + w + 'px;height:' + (h + t) + 'px">' +
       plateSVG(w, h) + '<span class="floorTag">B' + f + "F</span>" + objs + "</div>" +
       '<div class="pillRow">' + pills + "</div></div>";
   }
@@ -561,7 +581,7 @@ function renderFloor(floor) {
     '<div class="floorBlock" data-floorblock="' + floor + '" style="padding-top:58px">' +
     '<div class="panView" id="floorPan" style="height:' + viewH + 'px">' +
     '<div class="panBoard" id="panBoard" style="width:' + w + 'px;height:' + boardH + 'px">' +
-    '<div class="plateWrap" id="floorPlate" style="width:' + w + 'px;height:' + boardH + 'px;margin:0">' +
+    '<div class="plateWrap' + (texOn ? "" : " texoff") + '" id="floorPlate" style="width:' + w + 'px;height:' + boardH + 'px;margin:0">' +
     plateSVG(w, h) + floorWiresSVG(floor, rooms, anchors, geom) +
     '<span class="floorTag">B' + floor + "F</span>" + objs + "</div></div></div>" +
     '<div class="pillRow">' + pills + "</div></div>";
@@ -738,6 +758,7 @@ function renderHead() {
   $("undoBtn").classList.toggle("disabled", marching || !state.undoStack.length);
   $("marchBtn").classList.toggle("disabled", marching);
   refreshMuteBtn();
+  refreshTexBtn();
 }
 function render() {
   if (!state) return;
@@ -999,6 +1020,13 @@ $("undoBtn").addEventListener("click", () => {
 $("toTitleBtn").addEventListener("click", () => { initAudio(); playSfx("back"); showTitle(); });
 $("toolPlace").addEventListener("click", () => { initAudio(); tool = "place"; playSfx("click"); render(); });
 $("toolTidy").addEventListener("click", () => { initAudio(); tool = "tidy"; playSfx("click"); render(); });
+$("texBtn").addEventListener("click", () => {
+  initAudio();
+  texOn = !texOn;
+  try { localStorage.setItem(TEX_KEY, texOn ? "1" : "0"); } catch (e) {}
+  playSfx("click");
+  render();
+});
 $("muteBtn").addEventListener("click", () => {
   initAudio();
   muted = !muted;
@@ -1038,6 +1066,7 @@ if (document.fonts && document.fonts.ready) {
 })();
 refreshTitleButtons();
 refreshMuteBtn();
+refreshTexBtn();
 </script>
 </body>
 </html>
