@@ -165,6 +165,18 @@
   .guardTag { display: block; margin-top: 1px; font-size: 8.5px; font-weight: 800; color: #ffd98a;
     background: rgba(64,44,16,.92); border-radius: 4px; padding: 0 3px; white-space: nowrap; }
   .ktag.loss { background: rgba(24,32,44,.95); border-color: #3f5a6d; color: #a8c8e0; }
+  /* Bグループ（別働隊）の顔と見出し（v1.5.0） */
+  .face.bface { background-image: url("assets/party-b.png"); }
+  #partyHead.bgroup { color: #d9b8ff; }
+  #partyNotice { margin: 6px 12px 0; background: rgba(46,32,74,.92); border: 1px solid #7a5fb0;
+    color: #e8dcff; border-radius: 10px; padding: 7px 10px; font-size: 12.5px; line-height: 1.6; }
+  /* チュートリアルの案内（v1.5.0。流れの中に出し、操作は塞がない） */
+  #tutGuide { display: none; margin: 6px 12px 0; background: rgba(64,44,16,.92); border: 1px solid #8a6d2f;
+    border-radius: 10px; padding: 8px 10px; font-size: 13px; line-height: 1.65; color: #ffe9b8;
+    align-items: flex-start; gap: 8px; flex: none; }
+  #tutGuide .tutText { flex: 1; }
+  #tutSkip { flex: none; background: none; border: 1px solid #8a6d2f; color: #ffd98a; border-radius: 8px;
+    font-size: 11.5px; padding: 4px 8px; cursor: pointer; font-family: inherit; }
   /* 結果画面 */
   #resultScreen { display: none; position: absolute; inset: 0; z-index: 15; flex-direction: column; align-items: center;
     background: #0b0f14; padding: calc(8dvh + env(safe-area-inset-top)) 24px 0; overflow-y: auto; }
@@ -199,6 +211,7 @@
       <div id="turnTitle"></div>
       <div id="turnSub"></div>
     </div>
+    <div id="tutGuide"><div class="tutText" id="tutText"></div><button id="tutSkip">手ほどきを終える</button></div>
     <div class="gauge" id="gStamina"><span class="lbl">勇者隊の体力</span><span class="track"><span class="fill" id="staminaFill"></span></span><span class="num" id="staminaNum">1.00</span></div>
     <div class="mapBar">
       <div class="mapTabs" id="mapTabs"></div>
@@ -208,7 +221,8 @@
       <div class="secHead" id="mapHead"></div>
       <div id="dungeonMap"></div>
       <div id="partyBlock">
-        <div class="secHead">勇者隊（9名）</div>
+        <div class="secHead" id="partyHead">勇者隊（9名）</div>
+        <div id="partyNotice" style="display:none"></div>
         <div id="partyFaces"></div>
         <div id="partyInfer" style="font-size:12px;color:#b9c8c0;line-height:1.7;padding:4px 14px 2px"></div>
       </div>
@@ -247,7 +261,7 @@
       <button class="btn" id="wipeCancelBtn">やめる</button>
     </div>
   </div>
-  <div class="ver">v1.4.0</div>
+  <div class="ver">v1.5.0</div>
 </div>
 
 <script src="nono-sfx.js"></script>
@@ -318,7 +332,8 @@ function clearSave() { try { localStorage.removeItem(E.SAVE_KEY); } catch (e) {}
 /* ---------- 素材シート切り出し表（4列×3行） ---------- */
 const SHEET = {
   tm: "assets/traps-monsters.png", t2: "assets/traps-2.png", m2: "assets/monsters-2.png",
-  fi: "assets/feed-status-icons.png", tt: "assets/terrain-tiles.png", party: "assets/party.png"
+  fi: "assets/feed-status-icons.png", tt: "assets/terrain-tiles.png", party: "assets/party.png",
+  partyB: "assets/party-b.png"
 };
 function spr(sheet, col, row, cls, style) {
   return '<div class="spr ' + (cls || "") + '" style="background-image:url(' + SHEET[sheet] +
@@ -358,9 +373,10 @@ function decorSpr(decorId, sizePx) {
   const s = DECOR_SPR[decorId];
   return spr(s[0], s[1], s[2], "", "width:" + sizePx + "px;");
 }
-/* 勇者隊ちびキャラ（party.png 下段 y381-520、先頭の指揮官） */
-function heroSpr(sizePx) {
-  return '<div style="width:' + sizePx + 'px;aspect-ratio:116/139;background-image:url(' + SHEET.party +
+/* 勇者隊ちびキャラ（シート下段、先頭の隊長）。Bグループは party-b.png の同形状を使う */
+function heroSpr(sizePx, group) {
+  const sheet = group === "B" ? SHEET.partyB : SHEET.party;
+  return '<div style="width:' + sizePx + 'px;aspect-ratio:116/139;background-image:url(' + sheet +
     ');background-size:1009% auto;background-repeat:no-repeat;background-position:2.2% 73.4%"></div>';
 }
 function facePos(i) { return (2.0 + i * 11.96) + "% 30.5%"; }
@@ -427,13 +443,17 @@ function roomObjects(room, ax, ay, scale, opts) {
   } else if (opts.showSlot) {
     html += '<div class="emptySlot" style="left:' + ax + '%;top:' + (ay + 13) + '%;width:' + Math.round(u * 0.85) + 'px;height:' + Math.round(u * 0.85) + 'px"></div>';
   }
-  if (opts.guardian !== undefined && opts.guardian >= 0) {
-    html += '<div class="obj front" style="left:' + (ax + 17) + '%;top:' + (ay - 2) + '%"><div class="guardWrap">' +
-      '<div class="face" style="background-position:' + facePos(opts.guardian) + '"></div>' +
-      '<span class="guardTag">寝返り</span></div></div>';
+  if (opts.guardian) {
+    const ge = E.rosterEntry(opts.guardian);
+    if (ge) {
+      const gi = (ge.group === "B" ? E.HERO_ROSTER_B : E.HERO_ROSTER).indexOf(ge);
+      html += '<div class="obj front" style="left:' + (ax + 17) + '%;top:' + (ay - 2) + '%"><div class="guardWrap">' +
+        '<div class="face' + (ge.group === "B" ? " bface" : "") + '" style="background-position:' + facePos(gi) + '"></div>' +
+        '<span class="guardTag">寝返り</span></div></div>';
+    }
   }
   if (opts.hero) {
-    html += '<div class="obj heroObj" data-hero="1" style="left:' + (ax - 16) + '%;top:' + (ay + 12) + '%">' + heroSpr(Math.round(u * 0.85)) + '</div>';
+    html += '<div class="obj heroObj" data-hero="1" style="left:' + (ax - 16) + '%;top:' + (ay + 12) + '%">' + heroSpr(Math.round(u * 0.85), state.partyGroup) + '</div>';
   }
   html += '<div class="flash" data-flash="' + room.id + '" style="left:' + ax + '%;top:' + (ay + 4) + '%;width:' + (u * 2.2) + 'px;height:' + (u * 1.4) + 'px"></div>';
   return html;
@@ -464,7 +484,7 @@ function renderOverview() {
       objs += roomObjects(room, anchors[i].x, anchors[i].y, u, {
         route: route.has(room.id), selected: room.id === selectedRoomId,
         hero: marching && state.heroRoomId === room.id,
-        guardian: defsOv[room.id] ? E.HERO_ROSTER.findIndex((h) => h.id === defsOv[room.id]) : -1
+        guardian: defsOv[room.id] || null
       });
     });
     const pills = rooms.map((room) => {
@@ -480,11 +500,17 @@ function renderOverview() {
   }
   $("dungeonMap").innerHTML = html;
   document.querySelectorAll("[data-plate]").forEach((el) => {
-    el.addEventListener("click", () => { if (!marching) switchView(Number(el.dataset.plate)); });
+    el.addEventListener("click", () => {
+      if (marching) return;
+      if (E.advanceTutorial(state, "view")) saveGame();
+      switchView(Number(el.dataset.plate));
+    });
   });
   document.querySelectorAll("[data-room]").forEach((el) => {
     el.addEventListener("click", () => {
-      initAudio(); selectedRoomId = el.dataset.room; playSfx("click"); render();
+      initAudio(); selectedRoomId = el.dataset.room;
+      if (E.advanceTutorial(state, "view")) saveGame();
+      playSfx("click"); render();
     });
   });
   drawCorridors();
@@ -613,7 +639,7 @@ function renderFloor(floor) {
     objs += roomObjects(room, anchors[i].x, anchors[i].y, u, {
       route: route.has(room.id), selected: room.id === selectedRoomId, showSlot: true,
       hero: marching && state.heroRoomId === room.id,
-      guardian: defsFl[room.id] ? E.HERO_ROSTER.findIndex((h) => h.id === defsFl[room.id]) : -1
+      guardian: defsFl[room.id] || null
     });
   });
   objs += decorCellObjects(floor, geom, u);
@@ -762,21 +788,36 @@ function renderInfo() {
     "階の床板をタップすると、その階の設計マップが開きます。部屋の札をタップすると詳細と推論が出ます。</div>" +
     '<div class="infer">勇者隊の推定戦力：脅威度「' + E.threatGrade(pi.threat) + "」（突破力 " + pct(pi.breakthrough) + "）</div>";
 }
-/* 隊員カード: 肖像・名前・役割・状態（v1.4.0）。状態は直近の隊の結果が残る */
-function memberCardsHTML() {
-  const party = E.getParty(state);
-  return E.HERO_ROSTER.map((h, i) => {
+/* 隊員カード: 肖像・名前・役割・状態（v1.4.0）。v1.5.0 でグループ（A／B）対応。
+   次の隊が別働隊のときは、整備中から別働隊の顔ぶれを予告として出す */
+function memberCardsHTML(grp, partyArg) {
+  const roster = grp === "B" ? E.HERO_ROSTER_B : E.HERO_ROSTER;
+  const party = partyArg || E.getParty(state);
+  return roster.map((h, i) => {
     const m = party.find((x) => x.id === h.id) || { status: "active" };
     const st = E.STATUS_JA[m.status] || m.status;
     return '<div class="member' + (m.status !== "active" ? " down" : "") + '">' +
-      '<div class="face" style="background-position:' + facePos(i) + '"></div>' +
+      '<div class="face' + (grp === "B" ? " bface" : "") + '" style="background-position:' + facePos(i) + '"></div>' +
       '<div class="minfo"><div class="mname">' + h.name + '</div>' +
       '<div class="mrole">' + h.role + '</div>' +
       '<div class="mstatus st-' + m.status + '">' + st + "</div></div></div>";
   }).join("");
 }
 function renderParty() {
-  $("partyFaces").innerHTML = memberCardsHTML();
+  const incomingB = !marching && state.phase === "prep" && E.nextPartyGroup(state) === "B";
+  const grp = incomingB ? "B" : (state.partyGroup || "A");
+  const party = incomingB ? E.freshParty("B") : E.getParty(state);
+  $("partyFaces").innerHTML = memberCardsHTML(grp, party);
+  const head = $("partyHead");
+  head.textContent = grp === "B" ? "別働隊（9名）" : "勇者隊（9名）";
+  head.classList.toggle("bgroup", grp === "B");
+  const notice = $("partyNotice");
+  if (incomingB) {
+    notice.style.display = "block";
+    notice.textContent = "次の隊は別働隊です。王室遠征隊とは顔ぶれが違い、罠への備えは厚い一方、魔素の毒には弱い隊です。整備を読み替えて迎え撃ちましょう。";
+  } else {
+    notice.style.display = "none";
+  }
   const pi = E.inferParty(state);
   $("partyInfer").textContent = "天空の眼の推論 ― 勇者隊の推定戦力：脅威度「" + E.threatGrade(pi.threat) +
     "」（突破力 " + pct(pi.breakthrough) + "）。体力は毎隊 1.00 で変わらないが、知識で進路も罠の効きも変わる。";
@@ -831,9 +872,25 @@ function renderHead() {
   refreshMuteBtn();
   refreshTexBtn();
 }
+/* チュートリアルの案内（v1.5.0）: 初級の序盤だけ、段階に応じた短い案内を流れの中に出す */
+const TUT_TEXTS = [
+  "手ほどき（1／3）― 琥珀色に光る線が、勇者隊の予想進路です。まず部屋の札や床板をタップして、進路を確かめましょう。",
+  "手ほどき（2／3）― 階のタブで設計マップを開き、パレットで罠を選んで、予想進路の部屋に罠を置きましょう。",
+  "手ほどき（3／3）― パレットの「魔素を与える」で餌場の結晶を育てましょう。魔素は魔物の糧であり、勇者隊にとっては毒です。"
+];
+function renderTut() {
+  const g = $("tutGuide");
+  if (state && !marching && E.tutorialActive(state)) {
+    $("tutText").textContent = TUT_TEXTS[E.getTutorial(state).step] || "";
+    g.style.display = "flex";
+  } else {
+    g.style.display = "none";
+  }
+}
 function render() {
   if (!state) return;
   renderHead();
+  renderTut();
   if (mapView === "overview") renderOverview(); else renderFloor(mapView);
   renderPalette();
   renderInfo();
@@ -885,6 +942,7 @@ function failReason(r) {
 function onRoomTap(roomId) {
   if (marching) return;
   initAudio();
+  if (E.advanceTutorial(state, "view")) saveGame();
   selectedRoomId = roomId;
   if (mapView === "overview") { playSfx("click"); render(); return; }
   let r = null;
@@ -997,8 +1055,9 @@ function showResult() {
   $("resultScreen").style.display = "flex";
   $("resultTitle").textContent = E.outcomeLabel(state);
   $("resultDetail").textContent = E.outcomeDetail(state);
-  $("resultParty").innerHTML = '<div class="secHead" style="padding-left:0">勇者隊（9名）― この隊の結末</div>' +
-    '<div class="memberGrid" style="padding:6px 0 0">' + memberCardsHTML() + "</div>";
+  $("resultParty").innerHTML = '<div class="secHead" style="padding-left:0">' +
+    (state.partyGroup === "B" ? "別働隊" : "勇者隊") + '（9名）― この隊の結末</div>' +
+    '<div class="memberGrid" style="padding:6px 0 0">' + memberCardsHTML(state.partyGroup || "A", E.getParty(state)) + "</div>";
   const btns = [];
   if (state.phase === "cleared") btns.push({ id: "nextStageBtn", label: "次のステージへ（" + E.LEVELS[state.levelIdx + 1].name + "）" });
   if (state.phase === "gameover") btns.push({ id: "retryBtn", label: state.endless ? "超上級をやり直す" : "このステージをやり直す" });
@@ -1089,8 +1148,15 @@ $("continueBtn").addEventListener("click", () => {
   if (!saved) return;
   playSfx("ok");
   state = saved;
+  E.suppressTutorial(state);   // つづきからの再開では手ほどきは出さない（v1.5.0）
   selectedRoomId = null; mapView = "overview"; selectedMat = null;
   if (state.phase === "prep") showGame(); else showResult();
+});
+$("tutSkip").addEventListener("click", () => {
+  if (!state) return;
+  initAudio();
+  E.suppressTutorial(state);
+  playSfx("back"); saveGame(); render();
 });
 $("marchBtn").addEventListener("click", onMarch);
 $("undoBtn").addEventListener("click", () => {
