@@ -49,6 +49,9 @@
   .gauge .fill { height: 100%; background: #57c785; transition: width .45s; display: block; }
   .gauge.warn .fill { background: #d0a03f; } .gauge.bad .fill { background: #d05a4d; }
   .gauge .num { width: 40px; text-align: right; font-weight: 800; flex: none; }
+  /* 階ビューでは体力ゲージを畳む（v1.5.2: 整備中は常に 1.00 で情報がなく、盤面の表示域を圧迫していた。
+     進軍中は天空の眼へ戻るため、ゲージが必要な場面では従来どおり出る） */
+  #gameScreen.floorMode .gauge { display: none; }
   .mapBar { display: flex; gap: 6px; padding: 8px 12px 0; flex: none; align-items: center; }
   .mapTabs { display: flex; gap: 6px; overflow-x: auto; flex: 1; min-width: 0; scrollbar-width: none; }
   #texBtn { height: 38px; font-size: 12.5px; width: auto; flex: none; padding: 0 12px; }
@@ -263,7 +266,7 @@
       <button class="btn" id="wipeCancelBtn">やめる</button>
     </div>
   </div>
-  <div class="ver">v1.5.1</div>
+  <div class="ver">v1.5.2</div>
 </div>
 
 <script src="nono-sfx.js"></script>
@@ -630,8 +633,8 @@ function floorWiresSVG(floor, rooms, anchors, geom) {
 function renderFloor(floor) {
   const route = new Set(E.predictRoute(state));
   const vw = Math.min(window.innerWidth, 480);
-  const w = Math.round((vw - 24) * 1.8), h = Math.round(w / 2), t = Math.max(7, Math.round(h * 0.09));
-  const boardH = h + t, viewH = Math.min(boardH, 330);
+  const w = Math.round((vw - 24) * 1.62), h = Math.round(w / 2), t = Math.max(7, Math.round(h * 0.09));
+  const boardH = h + t, viewH = Math.min(boardH, 312);
   const u = w / 5.4;
   const rooms = E.roomsOnFloor(state, floor);
   const anchors = roomAnchors(rooms);
@@ -653,7 +656,7 @@ function renderFloor(floor) {
       room.name + "／" + E.monsterNameOf(room) + "／突破 " + pct(inf.breakthrough) + "</span>";
   }).join("");
   $("dungeonMap").innerHTML =
-    '<div class="floorBlock" data-floorblock="' + floor + '" style="padding-top:58px">' +
+    '<div class="floorBlock" data-floorblock="' + floor + '" style="padding-top:10px">' +
     '<div class="panView" id="floorPan" style="height:' + viewH + 'px">' +
     '<div class="panBoard" id="panBoard" style="width:' + w + 'px;height:' + boardH + 'px">' +
     '<div class="plateWrap' + (texOn ? "" : " texoff") + '" id="floorPlate" style="width:' + w + 'px;height:' + boardH + 'px;margin:0">' +
@@ -890,10 +893,24 @@ function renderTut() {
     g.style.display = "none";
   }
 }
+/* 下部シート（道具・パレット・情報）の置き場所（v1.5.2）:
+   天空の眼では従来どおりスクロール領域の下に固定する。階ビューでは、シートが固定高として
+   盤面の入れ物（#mapScroll）を潰して盤面が見えなくなるため、シートをスクロール領域の中
+   （盤面の直後）へ移し、盤面→道具→勇者隊の順に流す。ボタン類へのリスナはノード移動でも保たれる */
+function layoutSheet() {
+  const sheet = $("sheet");
+  if (mapView === "overview") {
+    if (sheet.parentNode !== $("gameScreen")) $("gameScreen").insertBefore(sheet, $("actionBar"));
+  } else if (sheet.parentNode !== $("mapScroll")) {
+    $("mapScroll").insertBefore(sheet, $("partyBlock"));
+  }
+  $("gameScreen").classList.toggle("floorMode", mapView !== "overview");
+}
 function render() {
   if (!state) return;
   renderHead();
   renderTut();
+  layoutSheet();
   if (mapView === "overview") renderOverview(); else renderFloor(mapView);
   renderPalette();
   renderInfo();
@@ -922,6 +939,7 @@ function switchView(next) {
       if (!selectedRoomId || !rooms.some((r) => r.id === selectedRoomId)) selectedRoomId = rooms[0].id;
     }
     render();
+    if (next !== "overview") $("mapScroll").scrollTop = 0;   // 盤面を初期位置（先頭）から見せる（v1.5.2）
     // 選んだ階はワイヤーフレームから実体化する
     const plates = document.querySelectorAll(".plateWrap");
     plates.forEach((el) => el.classList.add("wire"));
